@@ -1,0 +1,127 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/features/package_page/presentation/widgets/link_button.dart';
+import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+class TitleBlock extends StatelessWidget {
+  const TitleBlock({
+    super.key,
+    required this.title,
+    required this.version,
+    required this.pubdevLink,
+    required this.documentationLink,
+    required this.githubLink,
+    this.isDiscontinued = false,
+    this.launchLink = launchUrl,
+  });
+
+  final String title;
+  final String version;
+  final String pubdevLink;
+  final String documentationLink;
+  final String? githubLink;
+  final bool isDiscontinued;
+  final Future<bool> Function(Uri) launchLink;
+
+  Future<void> _openLink(
+    BuildContext context,
+    String? link, {
+    required String failureMessage,
+  }) async {
+    final url = link == null ? null : Uri.tryParse(link);
+    if (url != null &&
+        (url.scheme == 'https' || url.scheme == 'http') &&
+        url.host.isNotEmpty) {
+      try {
+        if (await launchLink(url)) return;
+      } catch (_) {
+        // Give the same feedback for a launcher error or a rejected URL.
+      }
+    }
+
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: context.colorScheme.primary,
+        content: Text(failureMessage, style: context.textTheme.bodySmall),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colorScheme;
+    return CustomContainer(
+      children: [
+        Text(title, style: context.textTheme.bodyLarge),
+        const SizedBox(height: 5),
+        Wrap(
+          spacing: 10,
+          runSpacing: 5,
+          children: [
+            _label(context, 'v$version', colors.primary, 80),
+            if (isDiscontinued)
+              _label(context, context.loc.discontinued, Colors.redAccent, 120),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: LinkButton(
+                onPress: () => _openLink(
+                  context,
+                  pubdevLink,
+                  failureMessage: context.loc.notavailable,
+                ),
+                color: colors.primary,
+                title: 'Pub.dev',
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: LinkButton(
+                onPress: () => _openLink(
+                  context,
+                  documentationLink,
+                  failureMessage: context.loc.notavailable,
+                ),
+                color: colors.tertiary,
+                title: 'Docs',
+              ),
+            ),
+          ],
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: LinkButton(
+            onPress: () => _openLink(
+              context,
+              githubLink,
+              failureMessage: context.loc.noGit,
+            ),
+            color: colors.surface,
+            title: 'GitHub',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _label(BuildContext context, String text, Color color, double width) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      width: width,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: context.textTheme.labelSmall,
+      ),
+    );
+  }
+}

@@ -46,3 +46,6 @@ app.*.map.json
 /android/app/release
 android/app/google-services.json
 build/
+
+docs/agentic_plans/
+docs/agentic_reviews/
