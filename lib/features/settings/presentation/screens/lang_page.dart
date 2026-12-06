@@ -44,23 +44,29 @@ class LangPage extends StatelessWidget {
               ],
             ),
           ),
-          if (state.saveFailed) ...[
-            const SizedBox(height: 12),
-            Semantics(
-              liveRegion: true,
-              child: Text(context.loc.languageSaveFailed),
-            ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                onPressed: () =>
-                    context.read<LocaleCubit>().select(state.language),
-                child: Text(context.loc.retry),
-              ),
-            ),
-          ],
         ],
       ),
+      bottomNavigationBar: state.saveFailed
+          ? SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(context.loc.languageSaveFailed),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        context.read<LocaleCubit>().select(state.language),
+                    child: Text(context.loc.retry),
+                  ),
+                ],
+              ),
+            )
+          : null,
     );
   }
 }

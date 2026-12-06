@@ -58,9 +58,11 @@ void main() {
     expect(group.groupValue, AppLanguage.spanish);
   });
 
-  testWidgets('retries a failed save for the already active language', (
+  testWidgets('shows the failed save and retries it on a short screen', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(640, 320));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final repository = _TestLocales(AppLanguage.english)..failNextWrite = true;
     await tester.pumpWidget(_languageApp(repository));
     await tester.pumpAndSettle();
@@ -72,7 +74,8 @@ void main() {
     expect(repository.read(), AppLanguage.english);
     final error = find.text('No se pudo guardar el idioma seleccionado.');
     final retry = find.text('Reintentar');
-    expect(error, findsOneWidget);
+    expect(error.hitTestable(), findsOneWidget);
+    expect(retry.hitTestable(), findsOneWidget);
 
     await tester.tap(retry);
     await tester.pumpAndSettle();
