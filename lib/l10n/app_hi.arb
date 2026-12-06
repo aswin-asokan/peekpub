@@ -66,5 +66,8 @@
     "coffee": "कॉफ़ी ख़रीदें",
     "@coffee": {},
     "search": "खोजें",
-    "@search": {}
-  }
+    "@search": {},
+    "loadMore": "और लोड करें",
+    "loadMoreFailed": "और पैकेज लोड नहीं हो सके।",
+    "routeNotFound": "पेज नहीं मिला"
+}

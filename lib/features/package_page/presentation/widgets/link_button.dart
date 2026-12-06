@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class LinkButton extends StatelessWidget {
   const LinkButton({
@@ -19,7 +20,7 @@ class LinkButton extends StatelessWidget {
         backgroundColor: WidgetStatePropertyAll(color),
         elevation: WidgetStatePropertyAll(0),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          AppStyles.buttonShape(AppStyles.smallRadius),
         ),
       ),
       child: Text(

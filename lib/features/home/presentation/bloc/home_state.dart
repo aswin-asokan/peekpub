@@ -4,16 +4,16 @@ final class HomeState {
   const HomeState._({
     this.query = '',
     this.packages = const [],
-    this.nextPage = 1,
-    this.hasMore = true,
+    this.continuation,
     this.isLoading = false,
     this.error,
   });
 
   final String query;
   final List<PackageInfo> packages;
-  final int nextPage;
-  final bool hasMore;
+  final Uri? continuation;
   final bool isLoading;
   final String? error;
+
+  bool get hasMore => continuation != null;
 }

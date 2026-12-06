@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/font_styles.dart';
 
 class SearchNotFound extends StatelessWidget {
   const SearchNotFound({super.key, required this.query});
@@ -7,16 +9,20 @@ class SearchNotFound extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(AppStyles.feedbackInset),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.search_off, color: Colors.grey, size: 48),
-            const SizedBox(height: 10),
+            const Icon(
+              Icons.search_off,
+              color: AppStyles.mutedFeedbackColor,
+              size: AppStyles.feedbackIconSize,
+            ),
+            const SizedBox(height: AppStyles.itemGap),
             Text(
               'No packages found for "$query"',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, color: Colors.grey),
+              style: FontStyles.emptySearchText,
             ),
           ],
         ),

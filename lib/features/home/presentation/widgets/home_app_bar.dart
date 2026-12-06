@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   const HomeAppBar({
@@ -18,16 +20,16 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
-    final searchBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(20),
-      borderSide: BorderSide(color: colors.tertiary),
-    );
+    final searchBorder = AppStyles.searchBorder(colors.tertiary);
 
     return AppBar(
       title: Row(
         children: [
-          Image.asset('assets/logo/logo.png', height: 30),
-          const SizedBox(width: 10),
+          Image.asset(
+            'assets/logo/logo.png',
+            height: AppStyles.toolbarLogoHeight,
+          ),
+          const SizedBox(width: AppStyles.itemGap),
           Flexible(child: Text(title, style: context.textTheme.titleLarge)),
         ],
       ),
@@ -40,37 +42,40 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
         IconButton(onPressed: onSettings, icon: const Icon(Icons.settings)),
       ],
       bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(80),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 15),
-          child: ValueListenableBuilder<TextEditingValue>(
-            valueListenable: searchController,
-            builder: (context, value, _) => TextField(
-              controller: searchController,
-              style: context.textTheme.bodyMedium,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: colors.tertiary,
-                contentPadding: const EdgeInsets.all(14),
-                prefixIcon: Icon(Icons.search, color: colors.onTertiary),
-                suffixIcon: value.text.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: () {
-                          searchController.clear();
-                          FocusScope.of(context).unfocus();
-                        },
-                        icon: Icon(
-                          Icons.cancel_outlined,
-                          color: colors.onTertiary,
+        preferredSize: const Size.fromHeight(AppStyles.searchAreaHeight),
+        child: AppLayout(
+          compactGutter: AppStyles.rowGap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppStyles.itemGap),
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: searchController,
+              builder: (context, value, _) => TextField(
+                controller: searchController,
+                style: context.textTheme.bodyMedium,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: colors.tertiary,
+                  contentPadding: const EdgeInsets.all(AppStyles.inputInset),
+                  prefixIcon: Icon(Icons.search, color: colors.onTertiary),
+                  suffixIcon: value.text.isEmpty
+                      ? null
+                      : IconButton(
+                          onPressed: () {
+                            searchController.clear();
+                            FocusScope.of(context).unfocus();
+                          },
+                          icon: Icon(
+                            Icons.cancel_outlined,
+                            color: colors.onTertiary,
+                          ),
                         ),
-                      ),
-                hintStyle: context.textTheme.bodyMedium,
-                hintText: context.loc.search,
-                focusedBorder: searchBorder,
-                enabledBorder: searchBorder,
-                border: OutlineInputBorder(
-                  borderRadius: searchBorder.borderRadius,
+                  hintStyle: context.textTheme.bodyMedium,
+                  hintText: context.loc.search,
+                  focusedBorder: searchBorder,
+                  enabledBorder: searchBorder,
+                  border: OutlineInputBorder(
+                    borderRadius: searchBorder.borderRadius,
+                  ),
                 ),
               ),
             ),
@@ -81,5 +86,5 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(130);
+  Size get preferredSize => const Size.fromHeight(AppStyles.homeAppBarHeight);
 }

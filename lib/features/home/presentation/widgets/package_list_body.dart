@@ -4,6 +4,8 @@ import 'package:trelza_peekpub/features/home/presentation/bloc/home_bloc.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/list_card.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/list_end.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/search_not_found.dart';
+import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
 
@@ -13,33 +15,64 @@ class PackageListBody extends StatelessWidget {
     required this.state,
     required this.scrollController,
     required this.onRefresh,
+    required this.onLoadMore,
     required this.onPackageSelected,
   });
 
   final HomeState state;
   final ScrollController scrollController;
   final VoidCallback onRefresh;
+  final VoidCallback onLoadMore;
   final ValueChanged<PackageInfo> onPackageSelected;
 
   @override
   Widget build(BuildContext context) {
     final packages = state.packages;
     final error = state.error;
-    if (packages.isEmpty && !state.isLoading) {
+    if (packages.isEmpty && !state.isLoading && !state.hasMore) {
       if (error != null) {
-        return Align(
-          alignment: Alignment.topCenter,
-          child: ErrorCard(error: error, onPress: onRefresh),
+        return SingleChildScrollView(
+          child: ErrorCard(
+            error: error,
+            onPress: onRefresh,
+            label: context.loc.retry,
+          ),
         );
       }
-      if (state.query.isNotEmpty) return SearchNotFound(query: state.query);
+      if (state.query.isNotEmpty) {
+        return Center(
+          child: SingleChildScrollView(
+            child: SearchNotFound(query: state.query),
+          ),
+        );
+      }
     }
 
-    final Widget? footer = state.isLoading
-        ? const Loading()
-        : !state.hasMore && packages.isNotEmpty && error == null
-        ? ListEnd(query: state.query)
-        : null;
+    final Widget? footer;
+    if (state.isLoading) {
+      footer = const Loading();
+    } else if (state.hasMore) {
+      footer = Padding(
+        padding: const EdgeInsets.all(AppStyles.feedbackInset),
+        child: Column(
+          children: [
+            if (error != null)
+              Text(
+                context.loc.loadMoreFailed,
+                style: context.textTheme.bodySmall,
+              ),
+            TextButton(
+              onPressed: onLoadMore,
+              child: Text(
+                error == null ? context.loc.loadMore : context.loc.retry,
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      footer = packages.isEmpty ? null : ListEnd(query: state.query);
+    }
 
     return ListView.builder(
       controller: scrollController,

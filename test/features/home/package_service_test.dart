@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,85 @@ import 'package:trelza_peekpub/features/home/data/package_service.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 
 void main() {
+  test('search limits concurrency and reuses recent metadata', () async {
+    final started = Completer<void>();
+    final release = Completer<void>();
+    var active = 0;
+    var maximum = 0;
+    var metadataRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/search') {
+        return http.Response(
+          jsonEncode({
+            'packages': [
+              for (var index = 0; index < 8; index++) {'package': 'pkg$index'},
+              {'package': 'pkg0'},
+            ],
+          }),
+          200,
+        );
+      }
+      metadataRequests++;
+      active++;
+      if (active > maximum) maximum = active;
+      if (active == 3 && !started.isCompleted) started.complete();
+      await release.future;
+      active--;
+      return http.Response(
+        jsonEncode(_package(request.url.pathSegments.last)),
+        200,
+      );
+    });
+    addTearDown(client.close);
+
+    final service = PackageService(client);
+    final pending = service.fetchPackages(searchQuery: 'packages');
+    await started.future;
+    expect(metadataRequests, 3);
+    release.complete();
+    final page = await pending as PackageListPage;
+    expect(page.packages, hasLength(8));
+    expect(maximum, 3);
+    expect(page.continuation, isNull);
+
+    await service.fetchPackages(searchQuery: 'other query');
+    expect(metadataRequests, 8);
+    await service.fetchPackages(
+      searchQuery: 'other query',
+      refreshMetadata: true,
+    );
+    expect(metadataRequests, 16);
+  });
+
+  test('search discards continuations for another host or query', () async {
+    final continuations = [
+      'https://example.org/api/search?q=pkg&page=2',
+      'https://pub.dev/api/search?q=other&page=2',
+      'https://pub.dev/api/search?q=pkg&page=1',
+    ];
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/search') {
+        return http.Response(
+          jsonEncode({
+            'packages': [
+              {'package': 'pkg'},
+            ],
+            'next': continuations.removeAt(0),
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode(_package('pkg')), 200);
+    });
+    addTearDown(client.close);
+    final service = PackageService(client);
+    for (var index = 0; index < 3; index++) {
+      final page =
+          await service.fetchPackages(searchQuery: 'pkg') as PackageListPage;
+      expect(page.continuation, isNull);
+    }
+  });
+
   test(
     'browse decodes package metadata and recognizes the next page',
     () async {
@@ -23,12 +103,14 @@ void main() {
       });
       addTearDown(client.close);
 
-      final result = await PackageService(client)
-          .fetchPackages(searchQuery: '', page: 2);
+      final result = await PackageService(client).fetchPackages(
+        searchQuery: '',
+        continuation: Uri.parse('https://pub.dev/api/packages?page=2'),
+      );
       final page = result as PackageListPage;
       expect(page.packages.single.latestVersion, '1.2.3');
       expect(page.packages.single.description, 'Description');
-      expect(page.hasMore, isTrue);
+      expect(page.continuation, isNotNull);
     },
   );
 
@@ -59,12 +141,12 @@ void main() {
       addTearDown(client.close);
 
       final result = await PackageService(client)
-          .fetchPackages(searchQuery: 'a&b + c', page: 1);
+          .fetchPackages(searchQuery: 'a&b + c');
       final page = result as PackageListPage;
       expect(requested.first.queryParameters, {'q': 'a&b + c', 'page': '1'});
       expect(requested[1].toString(), endsWith('/api/packages/a%2Fb'));
       expect(page.packages.map((package) => package.name), ['a/b', 'normal']);
-      expect(page.hasMore, isTrue);
+      expect(page.continuation, isNotNull);
     },
   );
 }

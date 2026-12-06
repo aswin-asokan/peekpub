@@ -1,10 +1,25 @@
+import 'dart:async';
+
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 
 abstract interface class PackageRepository {
   Future<PackageListResult> fetchPackages({
     required String searchQuery,
-    required int page,
+    Uri? continuation,
+    PackageRequestCancellation? cancellation,
+    bool refreshMetadata = false,
   });
+}
+
+class PackageRequestCancellation {
+  final _cancelled = Completer<void>();
+
+  bool get isCancelled => _cancelled.isCompleted;
+  Future<void> get whenCancelled => _cancelled.future;
+
+  void cancel() {
+    if (!isCancelled) _cancelled.complete();
+  }
 }
 
 sealed class PackageListResult {
@@ -12,13 +27,11 @@ sealed class PackageListResult {
 }
 
 final class PackageListPage extends PackageListResult {
-  PackageListPage({
-    required Iterable<PackageInfo> packages,
-    required this.hasMore,
-  }) : packages = List.unmodifiable(packages);
+  PackageListPage({required Iterable<PackageInfo> packages, this.continuation})
+    : packages = List.unmodifiable(packages);
 
   final List<PackageInfo> packages;
-  final bool hasMore;
+  final Uri? continuation;
 }
 
 final class PackageListFailure extends PackageListResult {

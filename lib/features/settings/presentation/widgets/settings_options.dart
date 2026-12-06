@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class SettingsOptions extends StatelessWidget {
   const SettingsOptions({
@@ -16,14 +17,17 @@ class SettingsOptions extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Row(
-        spacing: 15,
+        spacing: AppStyles.rowGap,
         children: [
-          Icon(icon, size: 25, color: context.colorScheme.onTertiary),
-          Text(title, style: context.textTheme.titleSmall),
-          Spacer(),
+          Icon(
+            icon,
+            size: AppStyles.settingsIconSize,
+            color: context.colorScheme.onTertiary,
+          ),
+          Expanded(child: Text(title, style: context.textTheme.titleSmall)),
           Icon(
             Icons.arrow_forward_ios,
-            size: 20,
+            size: AppStyles.actionIconSize,
             color: context.colorScheme.onTertiary,
           ),
         ],

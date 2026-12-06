@@ -64,6 +64,8 @@
     "coffee":"Buy me a Coffee",
     "@coffee": {},
     "search":"Search",
-    "@search": {}
-
+    "@search": {},
+    "loadMore": "Load more",
+    "loadMoreFailed": "Could not load more packages.",
+    "routeNotFound": "Page not found"
 }

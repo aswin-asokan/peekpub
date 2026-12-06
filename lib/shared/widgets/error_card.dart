@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class ErrorCard extends StatelessWidget {
   const ErrorCard({
@@ -14,25 +15,27 @@ class ErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.all(AppStyles.feedbackInset),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             Icons.error_outline,
             color: context.colorScheme.primary,
-            size: 48,
+            size: AppStyles.feedbackIconSize,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppStyles.itemGap),
           Text(
             error,
             textAlign: TextAlign.center,
             style: context.textTheme.bodySmall,
           ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 50,
-            width: double.infinity,
+          const SizedBox(height: AppStyles.sectionGap),
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: AppStyles.buttonMinHeight,
+            ),
             child: ElevatedButton(
               onPressed: onPress,
               style: ButtonStyle(

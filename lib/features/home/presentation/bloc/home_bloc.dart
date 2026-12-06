@@ -13,16 +13,23 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   final PackageRepository _repository;
+  final _loadedContinuations = <Uri>{};
   Timer? _debounce;
+  PackageRequestCancellation? _pending;
   String _input = '';
+  bool _refreshing = false;
   int _generation = 0;
 
   Future<void> _onEvent(HomeEvent event, Emitter<HomeState> emit) async {
     if (isClosed) return;
 
     switch (event) {
-      case HomeStarted() || HomeRefreshRequested():
+      case HomeStarted():
         return _restart(emit);
+      case HomeRefreshRequested():
+        if (_debounce != null || !_refreshing) {
+          return _restart(emit, refreshMetadata: true);
+        }
       case HomeQueryChanged(:final query):
         _scheduleSearch(query.trim());
       case _HomeQuerySettled(:final generation):
@@ -37,7 +44,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   void _scheduleSearch(String query) {
     if (query == _input) return;
     _input = query;
-    // Invalidate the current request as soon as the input changes.
+    _pending?.cancel();
     final generation = ++_generation;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), () {
@@ -45,39 +52,64 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     });
   }
 
-  Future<void> _restart(Emitter<HomeState> emit) {
+  Future<void> _restart(
+    Emitter<HomeState> emit, {
+    bool refreshMetadata = false,
+  }) {
     _debounce?.cancel();
     _debounce = null;
+    _pending?.cancel();
     _generation++;
-    return _load(HomeState._(query: _input), emit);
+    _loadedContinuations.clear();
+    _refreshing = refreshMetadata;
+    return _load(
+      HomeState._(query: _input),
+      emit,
+      refreshMetadata: refreshMetadata,
+    );
   }
 
-  Future<void> _load(HomeState page, Emitter<HomeState> emit) async {
+  Future<void> _load(
+    HomeState page,
+    Emitter<HomeState> emit, {
+    bool refreshMetadata = false,
+  }) async {
     final generation = _generation;
+    final cancellation = _pending = PackageRequestCancellation();
     emit(
       HomeState._(
         query: page.query,
         packages: page.packages,
-        nextPage: page.nextPage,
-        hasMore: page.hasMore,
+        continuation: page.continuation,
         isLoading: true,
       ),
     );
 
     final result = await _repository.fetchPackages(
       searchQuery: page.query,
-      page: page.nextPage,
+      continuation: page.continuation,
+      cancellation: cancellation,
+      refreshMetadata: refreshMetadata,
     );
     if (isClosed || emit.isDone || generation != _generation) return;
+    _pending = null;
+    _refreshing = false;
 
     switch (result) {
-      case PackageListPage(:final packages, :final hasMore):
+      case PackageListPage(:final packages, :final continuation):
+        final previous = page.continuation;
+        if (previous != null) _loadedContinuations.add(previous);
+        final names = page.packages.map((package) => package.name).toSet();
         emit(
           HomeState._(
             query: page.query,
-            packages: List.unmodifiable([...page.packages, ...packages]),
-            nextPage: page.nextPage + 1,
-            hasMore: hasMore,
+            packages: List.unmodifiable([
+              ...page.packages,
+              ...packages.where((package) => names.add(package.name)),
+            ]),
+            continuation: _loadedContinuations.contains(continuation)
+                ? null
+                : continuation,
           ),
         );
       case PackageListFailure(:final message):
@@ -85,8 +117,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           HomeState._(
             query: page.query,
             packages: page.packages,
-            nextPage: page.nextPage,
-            hasMore: false,
+            continuation: page.continuation,
             error: message,
           ),
         );
@@ -96,6 +127,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   @override
   Future<void> close() {
     _debounce?.cancel();
+    _pending?.cancel();
     return super.close();
   }
 }

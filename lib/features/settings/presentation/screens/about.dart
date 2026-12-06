@@ -3,6 +3,9 @@ import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/app_layout.dart';
+import 'package:trelza_peekpub/shared/ui/responsive_layout.dart';
 
 class About extends StatelessWidget {
   const About({super.key});
@@ -23,105 +26,111 @@ class About extends StatelessWidget {
         centerTitle: true,
         backgroundColor: context.colorScheme.surface,
       ),
-      body: SingleChildScrollView(
-        physics: BouncingScrollPhysics(),
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Column(
-            spacing: 20,
-            children: [
-              CustomContainer(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 10,
-                          children: [
-                            Text(
-                              "Trelza PeekPub",
-                              style: context.textTheme.bodyLarge,
-                            ),
-                            Text(
-                              "${context.loc.version}: 1.0.0\n${context.loc.published}: 15 May, 2025",
-                              style: context.textTheme.bodySmall,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.justify,
-                            ),
-                          ],
-                        ),
+      body: AppLayout(
+        maxWidth: ResponsiveLayout.settingsWidth,
+        compactGutter: AppStyles.pageInset,
+        child: SingleChildScrollView(
+          physics: BouncingScrollPhysics(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppStyles.pageInset),
+            child: Column(
+              spacing: AppStyles.sectionGap,
+              children: [
+                CustomContainer(
+                  children: [
+                    AppBrandingLayout(
+                      text: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppStyles.itemGap,
+                        children: [
+                          Text(
+                            "Trelza PeekPub",
+                            style: context.textTheme.bodyLarge,
+                          ),
+                          Text(
+                            "${context.loc.version}: 1.0.0\n${context.loc.published}: 15 May, 2025",
+                            style: context.textTheme.bodySmall,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.justify,
+                          ),
+                        ],
                       ),
-                      Image.asset("assets/logo/logo.png", height: 90),
-                    ],
-                  ),
-                ],
-              ),
-              CustomContainer(
-                spacing: 10,
-                children: [
-                  Text(
-                    context.loc.description,
-                    style: context.textTheme.titleMedium,
-                  ),
-                  Text(
-                    context.loc.fullInfo,
-                    style: context.textTheme.bodySmall,
-                    textAlign: TextAlign.justify,
-                  ),
-                ],
-              ),
-              CustomContainer(
-                spacing: 10,
-                children: [
-                  Text(
-                    context.loc.newFeatures,
-                    style: context.textTheme.titleMedium,
-                  ),
-                  Text(
-                    "• ${context.loc.favPack}\n• ${context.loc.showNewVer}",
-                    style: context.textTheme.bodySmall,
-                    textAlign: TextAlign.justify,
-                  ),
-                ],
-              ),
-              SizedBox(
-                height: 50,
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ButtonStyle(
-                    backgroundColor: WidgetStatePropertyAll(
-                      context.colorScheme.primary,
-                    ),
-                    shape: WidgetStatePropertyAll(
-                      RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                      logo: Image.asset(
+                        'assets/logo/logo.png',
+                        height: AppStyles.aboutLogoHeight,
                       ),
                     ),
+                  ],
+                ),
+                CustomContainer(
+                  spacing: AppStyles.itemGap,
+                  children: [
+                    Text(
+                      context.loc.description,
+                      style: context.textTheme.titleMedium,
+                    ),
+                    Text(
+                      context.loc.fullInfo,
+                      style: context.textTheme.bodySmall,
+                      textAlign: TextAlign.justify,
+                    ),
+                  ],
+                ),
+                CustomContainer(
+                  spacing: AppStyles.itemGap,
+                  children: [
+                    Text(
+                      context.loc.newFeatures,
+                      style: context.textTheme.titleMedium,
+                    ),
+                    Text(
+                      "• ${context.loc.favPack}\n• ${context.loc.showNewVer}",
+                      style: context.textTheme.bodySmall,
+                      textAlign: TextAlign.justify,
+                    ),
+                  ],
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: double.infinity,
+                    minHeight: AppStyles.buttonMinHeight,
                   ),
-                  onPressed: () {
-                    _launch("https://github.com/aswin-asokan/peekpub");
-                  },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 10,
-                    children: [
-                      SvgPicture.asset(
-                        "assets/icons/github.svg",
-                        height: 20,
-                        colorFilter: ColorFilter.mode(
-                          context.colorScheme.onPrimary,
-                          BlendMode.srcIn,
-                        ),
+                  child: ElevatedButton(
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        context.colorScheme.primary,
                       ),
-                      Text("Github Page", style: context.textTheme.labelMedium),
-                    ],
+                      shape: WidgetStatePropertyAll(
+                        AppStyles.buttonShape(AppStyles.buttonRadius),
+                      ),
+                    ),
+                    onPressed: () {
+                      _launch("https://github.com/aswin-asokan/peekpub");
+                    },
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: AppStyles.itemGap,
+                      children: [
+                        SvgPicture.asset(
+                          "assets/icons/github.svg",
+                          height: AppStyles.actionIconSize,
+                          colorFilter: ColorFilter.mode(
+                            context.colorScheme.onPrimary,
+                            BlendMode.srcIn,
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            "Github Page",
+                            style: context.textTheme.labelMedium,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

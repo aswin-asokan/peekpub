@@ -5,25 +5,38 @@ import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/home/presentation/bloc/home_bloc.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/home_app_bar.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/package_list_body.dart';
-import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
-import 'package:trelza_peekpub/features/settings/presentation/screens/settings.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/ui/app_layout.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class Home extends StatelessWidget {
-  const Home({super.key});
+  const Home({
+    super.key,
+    required this.onPackageSelected,
+    required this.onSettings,
+  });
+
+  final ValueChanged<PackageInfo> onPackageSelected;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) =>
           HomeBloc(context.read<PackageRepository>())..add(const HomeStarted()),
-      child: const _HomeView(),
+      child: _HomeView(
+        onPackageSelected: onPackageSelected,
+        onSettings: onSettings,
+      ),
     );
   }
 }
 
 class _HomeView extends StatefulWidget {
-  const _HomeView();
+  const _HomeView({required this.onPackageSelected, required this.onSettings});
+
+  final ValueChanged<PackageInfo> onPackageSelected;
+  final VoidCallback onSettings;
 
   @override
   State<_HomeView> createState() => _HomeViewState();
@@ -36,14 +49,7 @@ class _HomeViewState extends State<_HomeView> {
   @override
   void initState() {
     super.initState();
-    _scrollController.addListener(_onScroll);
     _searchController.addListener(_onSearchChanged);
-  }
-
-  void _onScroll() {
-    if (_scrollController.position.extentAfter <= 200) {
-      context.read<HomeBloc>().add(const HomeNextPageRequested());
-    }
   }
 
   void _onSearchChanged() {
@@ -52,23 +58,6 @@ class _HomeViewState extends State<_HomeView> {
 
   void _refresh() {
     context.read<HomeBloc>().add(const HomeRefreshRequested());
-  }
-
-  void _openPackage(PackageInfo package) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PackagePage(
-          packageName: package.name,
-          packageVersion: package.latestVersion,
-          packageDescription: package.description ?? '',
-        ),
-      ),
-    );
-  }
-
-  void _openSettings() {
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const Settings()));
   }
 
   @override
@@ -85,14 +74,19 @@ class _HomeViewState extends State<_HomeView> {
         title: context.loc.home,
         searchController: _searchController,
         onRefresh: _refresh,
-        onSettings: _openSettings,
+        onSettings: widget.onSettings,
       ),
       body: BlocBuilder<HomeBloc, HomeState>(
-        builder: (context, state) => PackageListBody(
-          state: state,
-          scrollController: _scrollController,
-          onRefresh: _refresh,
-          onPackageSelected: _openPackage,
+        builder: (context, state) => AppLayout(
+          childGutter: AppStyles.itemGap,
+          child: PackageListBody(
+            state: state,
+            scrollController: _scrollController,
+            onRefresh: _refresh,
+            onLoadMore: () =>
+                context.read<HomeBloc>().add(const HomeNextPageRequested()),
+            onPackageSelected: widget.onPackageSelected,
+          ),
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class ListCard extends StatelessWidget {
   const ListCard({
@@ -19,22 +20,22 @@ class ListCard extends StatelessWidget {
     return GestureDetector(
       onTap: onPress,
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(AppStyles.itemGap),
         child: CustomContainer(
-          spacing: 10,
+          spacing: AppStyles.itemGap,
           children: [
             Text(name, style: context.textTheme.titleMedium),
             Text(description, style: context.textTheme.bodySmall),
             FittedBox(
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  vertical: 4,
-                  horizontal: 10,
+                  vertical: AppStyles.badgeInset,
+                  horizontal: AppStyles.itemGap,
                 ),
 
                 decoration: BoxDecoration(
                   color: context.colorScheme.primary,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(AppStyles.cardRadius),
                 ),
                 child: Center(
                   child: Text("v$version", style: context.textTheme.labelSmall),

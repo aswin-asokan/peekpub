@@ -32,8 +32,15 @@ void main() {
     );
     await tester.pump();
     expect(bloc.state.error, 'offline');
-    expect(bloc.state.nextPage, 2);
+    expect(bloc.state.continuation, _nextPage);
     expect(bloc.state.packages.single.name, 'first');
+
+    bloc.add(const HomeNextPageRequested());
+    await tester.pump();
+    expect(repository.requests.last.page, 2);
+    repository.requests.last.succeed('retry', hasMore: true);
+    await tester.pump();
+    expect(bloc.state.hasMore, isFalse);
 
     bloc.add(const HomeRefreshRequested());
     await tester.pump();
@@ -62,6 +69,7 @@ void main() {
 
     bloc.add(const HomeQueryChanged('B'));
     await tester.pump();
+    expect(stale.cancellation.isCancelled, isTrue);
     stale.succeed('stale A');
     await tester.pump();
     expect(bloc.state.packages, isEmpty);
@@ -71,7 +79,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(repository.requests.map((request) => request.query), ['A', 'A']);
     repository.requests.last.completion.complete(
-      PackageListPage(packages: const [], hasMore: false),
+      PackageListPage(packages: const []),
     );
     await tester.pump();
     expect(bloc.state.query, 'A');
@@ -103,10 +111,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     final staleBrowse = repository.requests.last;
     expect(staleBrowse.query, '');
+    expect(stalePage.cancellation.isCancelled, isTrue);
 
     bloc.add(const HomeRefreshRequested());
     await tester.pump();
     final refreshed = repository.requests.last;
+    expect(staleBrowse.cancellation.isCancelled, isTrue);
     expect(refreshed.page, 1);
     refreshed.succeed('latest');
     stalePage.succeed('old results');
@@ -126,6 +136,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     await bloc.close().timeout(const Duration(seconds: 2));
+    expect(repository.requests.single.cancellation.isCancelled, isTrue);
     repository.requests.single.succeed('late');
     await Future<void>.delayed(const Duration(milliseconds: 500));
 
@@ -140,27 +151,33 @@ class _PendingRepository implements PackageRepository {
   @override
   Future<PackageListResult> fetchPackages({
     required String searchQuery,
-    required int page,
+    Uri? continuation,
+    PackageRequestCancellation? cancellation,
+    bool refreshMetadata = false,
   }) {
-    final request = _Request(searchQuery, page);
+    final page = int.parse(continuation?.queryParameters['page'] ?? '1');
+    final request = _Request(searchQuery, page, cancellation!);
     requests.add(request);
     return request.completion.future;
   }
 }
 
 class _Request {
-  _Request(this.query, this.page);
+  _Request(this.query, this.page, this.cancellation);
 
   final String query;
   final int page;
+  final PackageRequestCancellation cancellation;
   final completion = Completer<PackageListResult>();
 
   void succeed(String name, {bool hasMore = false}) {
     completion.complete(
       PackageListPage(
         packages: [PackageInfo(name: name, latestVersion: '1.0.0')],
-        hasMore: hasMore,
+        continuation: hasMore ? _nextPage : null,
       ),
     );
   }
 }
+
+final _nextPage = Uri.https('pub.dev', '/api/packages', {'page': '2'});

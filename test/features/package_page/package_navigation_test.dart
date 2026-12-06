@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
-import 'package:trelza_peekpub/features/home/presentation/screens/home.dart';
+import 'package:trelza_peekpub/app/app_router.dart';
+import 'package:trelza_peekpub/features/home/presentation/widgets/list_card.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
@@ -17,6 +18,8 @@ void main() {
   ) async {
     final home = _Packages();
     final details = _PendingDetails();
+    final router = createAppRouter();
+    addTearDown(router.dispose);
 
     await tester.pumpWidget(
       MultiRepositoryProvider(
@@ -24,10 +27,10 @@ void main() {
           RepositoryProvider<PackageRepository>.value(value: home),
           RepositoryProvider<PackageDetailsRepository>.value(value: details),
         ],
-        child: const MaterialApp(
+        child: MaterialApp.router(
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Home(),
+          routerConfig: router,
         ),
       ),
     );
@@ -40,6 +43,18 @@ void main() {
     await tester.pumpAndSettle();
 
     final list = find.byType(ListView);
+    await tester.binding.setSurfaceSize(const Size(1440, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpAndSettle();
+    final field = tester.getRect(find.byType(TextField));
+    expect(field.width, 840);
+    final card = find
+        .descendant(
+          of: find.byType(ListCard).first,
+          matching: find.byType(GestureDetector),
+        )
+        .first;
+    expect(tester.getRect(card).center.dx, field.center.dx);
     await tester.drag(list, const Offset(0, -600));
     await tester.pumpAndSettle();
     final controller = tester.widget<ListView>(list).controller!;
@@ -76,11 +91,16 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(320, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final details = _PendingDetails();
+      final router = createAppRouter(initialLocation: '/packages/example');
+      addTearDown(router.dispose);
 
       await tester.pumpWidget(
-        RepositoryProvider<PackageDetailsRepository>.value(
-          value: details,
-          child: MaterialApp(
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<PackageDetailsRepository>.value(value: details),
+            RepositoryProvider<PackageRepository>.value(value: _Packages()),
+          ],
+          child: MaterialApp.router(
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             builder: (context, child) => MediaQuery(
@@ -88,23 +108,23 @@ void main() {
                   .copyWith(textScaler: TextScaler.linear(1.6)),
               child: child!,
             ),
-            home: const _DetailLauncher(),
+            routerConfig: router,
           ),
         ),
       );
 
-      await tester.tap(find.text('Open'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
       details.pending.single.complete(_metadata());
       await tester.pumpAndSettle();
       expect(find.text('Jan 01, 2025'), findsOneWidget);
+      expect(find.text('v1.2.3-beta.12345+678910'), findsOneWidget);
+      expect(details.names, ['example']);
       expect(find.text('^3.14.2'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Open'));
+      router.go('/packages/example');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       details.pending.last.complete(null);
@@ -112,12 +132,15 @@ void main() {
       expect(find.text('Cannot fetch package info'), findsOneWidget);
       await tester.tap(find.text('Go Back'));
       await tester.pumpAndSettle();
-      expect(find.text('Open'), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path, '/');
     },
   );
 }
 
 PackageDetails _metadata() => PackageDetails(
+  version: '1.2.3-beta.12345+678910',
+  description: 'A long package description for a narrow screen',
+  isDiscontinued: true,
   pubDevLink: 'https://pub.dev/packages/example',
   documentationLink: 'https://pub.dev/documentation/example/latest/',
   publishedDate: '2025-01-01T12:00:00Z',
@@ -132,7 +155,9 @@ class _Packages implements PackageRepository {
   @override
   Future<PackageListResult> fetchPackages({
     required String searchQuery,
-    required int page,
+    Uri? continuation,
+    PackageRequestCancellation? cancellation,
+    bool refreshMetadata = false,
   }) async {
     queries.add(searchQuery);
     return PackageListPage(
@@ -143,7 +168,6 @@ class _Packages implements PackageRepository {
           latestVersion: '1.2.3',
         ),
       ),
-      hasMore: false,
     );
   }
 }
@@ -158,29 +182,5 @@ class _PendingDetails implements PackageDetailsRepository {
     final result = Completer<PackageDetails?>();
     pending.add(result);
     return result.future;
-  }
-}
-
-class _DetailLauncher extends StatelessWidget {
-  const _DetailLauncher();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: TextButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const PackagePage(
-                packageName: 'A long package name for a narrow screen',
-                packageVersion: '1.2.3-beta.12345+678910',
-                packageDescription: 'Discontinued',
-              ),
-            ),
-          ),
-          child: const Text('Open'),
-        ),
-      ),
-    );
   }
 }

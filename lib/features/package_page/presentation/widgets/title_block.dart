@@ -3,6 +3,7 @@ import 'package:trelza_peekpub/features/package_page/presentation/widgets/link_b
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class TitleBlock extends StatelessWidget {
   const TitleBlock({
@@ -57,17 +58,27 @@ class TitleBlock extends StatelessWidget {
     return CustomContainer(
       children: [
         Text(title, style: context.textTheme.bodyLarge),
-        const SizedBox(height: 5),
+        const SizedBox(height: AppStyles.tightGap),
         Wrap(
-          spacing: 10,
-          runSpacing: 5,
+          spacing: AppStyles.itemGap,
+          runSpacing: AppStyles.tightGap,
           children: [
-            _label(context, 'v$version', colors.primary, 80),
+            _label(
+              context,
+              'v$version',
+              colors.primary,
+              AppStyles.versionBadgeWidth,
+            ),
             if (isDiscontinued)
-              _label(context, context.loc.discontinued, Colors.redAccent, 120),
+              _label(
+                context,
+                context.loc.discontinued,
+                Colors.redAccent,
+                AppStyles.statusBadgeWidth,
+              ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppStyles.itemGap),
         Row(
           children: [
             Expanded(
@@ -81,7 +92,7 @@ class TitleBlock extends StatelessWidget {
                 title: 'Pub.dev',
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppStyles.itemGap),
             Expanded(
               child: LinkButton(
                 onPress: () => _openLink(
@@ -113,11 +124,11 @@ class TitleBlock extends StatelessWidget {
 
   Widget _label(BuildContext context, String text, Color color, double width) {
     return Container(
-      padding: const EdgeInsets.all(4),
-      width: width,
+      padding: const EdgeInsets.all(AppStyles.badgeInset),
+      constraints: BoxConstraints(minWidth: width),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppStyles.smallRadius),
       ),
       child: Text(
         text,

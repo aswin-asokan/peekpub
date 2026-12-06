@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -6,24 +8,37 @@ import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 
 class PackageService implements PackageRepository {
-  const PackageService(this._client);
+  PackageService(this._client);
+
+  static const _metadataConcurrency = 3;
+  static const _metadataCacheSize = 200;
+  static const _metadataLifetime = Duration(minutes: 5);
 
   final http.Client _client;
+  final _cache = <String, ({PackageInfo package, DateTime expires})>{};
+  final _metadataWaiters = Queue<Completer<void>>();
+  int _activeMetadataRequests = 0;
 
   @override
   Future<PackageListResult> fetchPackages({
     required String searchQuery,
-    required int page,
+    Uri? continuation,
+    PackageRequestCancellation? cancellation,
+    bool refreshMetadata = false,
   }) async {
     final isSearch = searchQuery.isNotEmpty;
-    final url = Uri.https(
-      'pub.dev',
-      isSearch ? '/api/search' : '/api/packages',
-      {if (isSearch) 'q': searchQuery, 'page': page.toString()},
-    );
+    final path = isSearch ? '/api/search' : '/api/packages';
+    final url = continuation == null
+        ? Uri.https('pub.dev', path, {
+            if (isSearch) 'q': searchQuery,
+            'page': '1',
+          })
+        : _continuation(continuation.toString(), path, searchQuery);
+
+    if (url == null) return const PackageListFailure('Invalid package page.');
 
     try {
-      final response = await _client.get(url);
+      final response = await _get(url, cancellation);
       if (response.statusCode != 200) {
         return PackageListFailure(
           'Failed to load packages. Status code: ${response.statusCode}',
@@ -33,40 +48,158 @@ class PackageService implements PackageRepository {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final entries = (data['packages'] ?? data['results'] ?? []) as List;
       final packageJson = entries.cast<Map<String, dynamic>>();
+      final next = _continuation(
+        data['next_url'] ?? data['nextUrl'] ?? data['next'],
+        path,
+        searchQuery,
+      );
       final packages = isSearch
-          ? await _fetchSearchDetails(packageJson)
+          ? await _fetchSearchDetails(
+              packageJson,
+              cancellation,
+              refreshMetadata,
+            )
           : packageJson.map(parsePackageInfo).toList();
 
       return PackageListPage(
         packages: packages,
-        hasMore:
-            (data['next_url'] != null || data['next'] != null) &&
-            packages.isNotEmpty,
+        continuation: packageJson.isEmpty || next == url ? null : next,
       );
-    } catch (_) {
+    } on Exception {
       return const PackageListFailure(
         'An error occurred while loading packages.',
       );
+    } on TypeError {
+      return const PackageListFailure('Unexpected package data.');
     }
   }
 
-  Future<List<PackageInfo>> _fetchSearchDetails(
-    List<Map<String, dynamic>> results,
+  Uri? _continuation(Object? value, String path, String query) {
+    if (value is! String) return null;
+    final url = Uri.tryParse(value);
+    if (url == null ||
+        url.scheme != 'https' ||
+        url.host != 'pub.dev' ||
+        url.port != 443 ||
+        url.userInfo.isNotEmpty ||
+        url.hasFragment ||
+        url.path != path) {
+      return null;
+    }
+    final queries = url.queryParametersAll['q'];
+    if (queries != null &&
+        (query.isEmpty || queries.length != 1 || queries.single != query)) {
+      return null;
+    }
+    if (query.isNotEmpty && queries == null) {
+      return url.replace(
+        queryParameters: {...url.queryParametersAll, 'q': query},
+      );
+    }
+    return url;
+  }
+
+  Future<http.Response> _get(
+    Uri url,
+    PackageRequestCancellation? cancellation,
   ) async {
-    final responses = await Future.wait(
-      results.map((entry) {
-        final url = Uri(
-          scheme: 'https',
-          host: 'pub.dev',
-          pathSegments: ['api', 'packages', entry['package'] as String],
+    if (cancellation?.isCancelled ?? false) {
+      throw http.RequestAbortedException(url);
+    }
+    final request = http.AbortableRequest(
+      'GET',
+      url,
+      abortTrigger: cancellation?.whenCancelled,
+    )..followRedirects = false;
+    return http.Response.fromStream(await _client.send(request));
+  }
+
+  Future<List<PackageInfo>> _fetchSearchDetails(
+    List<Map<String, dynamic>> entries,
+    PackageRequestCancellation? cancellation,
+    bool refreshMetadata,
+  ) async {
+    final names = entries
+        .map((entry) => entry['package'])
+        .whereType<String>()
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .toList();
+    final results = List<PackageInfo?>.filled(names.length, null);
+    var next = 0;
+
+    Future<void> work() async {
+      while (next < names.length && !(cancellation?.isCancelled ?? false)) {
+        final index = next++;
+        results[index] = await _fetchMetadata(
+          names[index],
+          cancellation,
+          refreshMetadata,
         );
-        return _client.get(url);
-      }),
-    );
-    return [
-      for (final response in responses)
-        if (response.statusCode == 200)
-          parsePackageInfo(jsonDecode(response.body) as Map<String, dynamic>),
-    ];
+      }
+    }
+
+    await Future.wait(List.generate(_metadataConcurrency, (_) => work()));
+    return results.whereType<PackageInfo>().toList();
+  }
+
+  Future<PackageInfo?> _fetchMetadata(
+    String name,
+    PackageRequestCancellation? cancellation,
+    bool refreshMetadata,
+  ) async {
+    final cached = _cache[name];
+    if (!refreshMetadata &&
+        cached != null &&
+        cached.expires.isAfter(DateTime.now())) {
+      return cached.package;
+    }
+
+    await _acquireMetadataSlot();
+    try {
+      final url = Uri(
+        scheme: 'https',
+        host: 'pub.dev',
+        pathSegments: ['api', 'packages', name],
+      );
+      final response = await _get(url, cancellation);
+      if (response.statusCode != 200 || (cancellation?.isCancelled ?? false)) {
+        return null;
+      }
+      final package = parsePackageInfo(
+        jsonDecode(response.body) as Map<String, dynamic>,
+      );
+      _cache.remove(name);
+      _cache[name] = (
+        package: package,
+        expires: DateTime.now().add(_metadataLifetime),
+      );
+      if (_cache.length > _metadataCacheSize) _cache.remove(_cache.keys.first);
+      return package;
+    } on Exception {
+      return null;
+    } on TypeError {
+      return null;
+    } finally {
+      _releaseMetadataSlot();
+    }
+  }
+
+  Future<void> _acquireMetadataSlot() {
+    if (_activeMetadataRequests < _metadataConcurrency) {
+      _activeMetadataRequests++;
+      return Future.value();
+    }
+    final waiter = Completer<void>();
+    _metadataWaiters.add(waiter);
+    return waiter.future;
+  }
+
+  void _releaseMetadataSlot() {
+    if (_metadataWaiters.isEmpty) {
+      _activeMetadataRequests--;
+    } else {
+      _metadataWaiters.removeFirst().complete();
+    }
   }
 }

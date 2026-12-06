@@ -6,6 +6,7 @@ import 'package:trelza_peekpub/features/package_page/presentation/widgets/title_
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/version_info.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class PackageDetailsContent extends StatelessWidget {
   const PackageDetailsContent({
@@ -38,9 +39,9 @@ class PackageDetailsContent extends StatelessWidget {
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.symmetric(vertical: AppStyles.pageInset),
       child: Column(
-        spacing: 20,
+        spacing: AppStyles.sectionGap,
         children: [
           TitleBlock(
             title: packageName,
@@ -48,7 +49,8 @@ class PackageDetailsContent extends StatelessWidget {
             pubdevLink: details.pubDevLink,
             documentationLink: details.documentationLink,
             githubLink: details.githubLink,
-            isDiscontinued: packageDescription == 'Discontinued',
+            isDiscontinued:
+                details.isDiscontinued ?? packageDescription == 'Discontinued',
           ),
           CustomContainer(
             children: [
@@ -56,7 +58,10 @@ class PackageDetailsContent extends StatelessWidget {
                 date: date,
                 sdkVersion: details.sdkVersion ?? context.loc.notavailable,
               ),
-              Divider(color: context.colorScheme.surfaceTint, thickness: 1),
+              Divider(
+                color: context.colorScheme.surfaceTint,
+                thickness: AppStyles.dividerThickness,
+              ),
               VersionInfo(
                 title: 'Flutter ${context.loc.version}',
                 info: details.flutterVersion ?? context.loc.notavailable,
@@ -64,7 +69,7 @@ class PackageDetailsContent extends StatelessWidget {
             ],
           ),
           CustomContainer(
-            spacing: 10,
+            spacing: AppStyles.itemGap,
             children: [
               Text(context.loc.platforms, style: context.textTheme.bodyMedium),
               if (details.platforms.isEmpty)
@@ -74,8 +79,8 @@ class PackageDetailsContent extends StatelessWidget {
                 )
               else
                 Wrap(
-                  spacing: 5,
-                  runSpacing: 5,
+                  spacing: AppStyles.tightGap,
+                  runSpacing: AppStyles.tightGap,
                   children: [
                     for (final platform in platforms)
                       if (details.platforms.contains(platform.name))

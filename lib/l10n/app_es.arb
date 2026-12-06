@@ -64,5 +64,8 @@
     "coffee":"Cómprame un café",
     "@coffee": {},
     "search":"Buscar",
-    "@search": {}
+    "@search": {},
+    "loadMore": "Cargar más",
+    "loadMoreFailed": "No se pudieron cargar más paquetes.",
+    "routeNotFound": "Página no encontrada"
 }

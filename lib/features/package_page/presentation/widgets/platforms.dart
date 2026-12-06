@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 // Define platform enum
 enum PlatformType { android, ios, web, windows, macos, linux }
@@ -33,15 +34,15 @@ class Platforms extends StatelessWidget {
     final Color color = platformColors[platform] ?? Colors.white;
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppStyles.itemGap),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppStyles.smallRadius),
       ),
       child: SvgPicture.asset(
         path,
-        height: 25,
-        width: 25,
+        height: AppStyles.platformIconSize,
+        width: AppStyles.platformIconSize,
         colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
       ),
     );
