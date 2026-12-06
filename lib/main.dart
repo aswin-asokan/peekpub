@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trelza_peekpub/core/themes/dark_theme.dart';
 import 'package:trelza_peekpub/core/themes/light_theme.dart';
 import 'package:trelza_peekpub/features/home/presentation/screens/home.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:trelza_peekpub/l10n/app_localizations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,12 +34,12 @@ class _MyAppState extends State<MyApp> {
     _locale = widget.initialLocale;
   }
 
-  void setLocale(Locale locale) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('language_code', locale.languageCode);
+  Future<void> setLocale(Locale locale) async {
     setState(() {
       _locale = locale;
     });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('language_code', locale.languageCode);
   }
 
   @override
@@ -48,18 +47,8 @@ class _MyAppState extends State<MyApp> {
     return MaterialApp(
       title: 'Trelza PeekPub',
       locale: _locale,
-      supportedLocales: const [
-        Locale('en'),
-        Locale('es'),
-        Locale('hi'),
-        Locale('ml'),
-      ],
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       debugShowCheckedModeBanner: false,
       theme: lightmode,
       darkTheme: darkmode,

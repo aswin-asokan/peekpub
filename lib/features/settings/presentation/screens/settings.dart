@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/settings/presentation/screens/lang_page.dart';
 import 'package:trelza_peekpub/features/settings/presentation/screens/about.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_options.dart';

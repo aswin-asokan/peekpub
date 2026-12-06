@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:trelza_peekpub/features/package_page/widgets/link_button.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
@@ -94,7 +94,6 @@ class TitleBlock extends StatelessWidget {
           width: double.infinity,
           child: LinkButton(
             onPress: () {
-              print("Git: $githubLink");
               if (githubLink != context.loc.notavailable) {
                 _launch(githubLink);
               } else {

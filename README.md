@@ -18,6 +18,20 @@ Trelza PeekPub is a clean and lightweight pub.dev tracker app built to help deve
 
 ### 📎 Releases
 Download the app from <a href = "https://github.com/aswin-asokan/peekpub/releases/tag/v1.0.0"> latest release </a>.
+
+### Build from source
+
+Install Flutter stable 3.50.2 or later. For Android builds, install JDK 17 and the Android SDK components reported by `flutter doctor`.
+
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
+The platform projects target Android API 24 or later, iOS 15 or later, and macOS 12 or later.
+
 ### 📷 Screenshots
 
 

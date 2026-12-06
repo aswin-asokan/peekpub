@@ -1,4 +1,6 @@
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:trelza_peekpub/features/package_page/model/info_model.dart';
 import 'package:http/http.dart' as http;
 
@@ -12,11 +14,11 @@ class PubDevService {
         final data = json.decode(response.body);
         return PackageInfoModel.fromJson(packageName, data);
       } else {
-        print('Failed to fetch package data: ${response.statusCode}');
+        debugPrint('Failed to fetch package data: ${response.statusCode}');
         return null;
       }
     } catch (e) {
-      print('Error fetching package info: $e');
+      debugPrint('Error fetching package info: $e');
       return null;
     }
   }

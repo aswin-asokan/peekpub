@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/main.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppLanguage { english, spanish, hindi, malayalam }
 
@@ -45,47 +44,16 @@ extension AppLanguageExtension on AppLanguage {
         return AppLanguage.english;
     }
   }
-
-  String get code {
-    return locale.languageCode;
-  }
 }
 
-class LangPage extends StatefulWidget {
+class LangPage extends StatelessWidget {
   const LangPage({super.key});
 
   @override
-  State<LangPage> createState() => _LangPageState();
-}
-
-class _LangPageState extends State<LangPage> {
-  AppLanguage _selected = AppLanguage.english;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSelectedLanguage();
-  }
-
-  Future<void> _loadSelectedLanguage() async {
-    final prefs = await SharedPreferences.getInstance();
-    final langCode = prefs.getString('language_code') ?? 'en';
-    setState(() {
-      _selected = AppLanguageExtension.fromCode(langCode);
-    });
-  }
-
-  Future<void> _updateLanguage(AppLanguage language) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('language_code', language.code);
-    setState(() {
-      _selected = language;
-    });
-    MyApp.setLocale(context, language.locale);
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final selected = AppLanguageExtension.fromCode(
+      Localizations.localeOf(context).languageCode,
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(context.loc.language, style: context.textTheme.titleLarge),
@@ -99,26 +67,26 @@ class _LangPageState extends State<LangPage> {
           children: [
             Text(context.loc.chooseLang, style: context.textTheme.titleSmall),
             const SizedBox(height: 12),
-            Column(
-              children:
-                  AppLanguage.values.map((lang) {
-                    return RadioListTile<AppLanguage>(
+            RadioGroup<AppLanguage>(
+              groupValue: selected,
+              onChanged: (language) {
+                if (language != null) MyApp.setLocale(context, language.locale);
+              },
+              child: Column(
+                children: [
+                  for (final language in AppLanguage.values)
+                    RadioListTile<AppLanguage>(
                       title: Text(
-                        lang.label,
+                        language.label,
                         style: context.textTheme.bodyMedium,
                       ),
-                      value: lang,
+                      value: language,
                       fillColor: WidgetStatePropertyAll(
                         context.colorScheme.primary,
                       ),
-                      groupValue: _selected,
-                      onChanged: (AppLanguage? value) {
-                        if (value != null) {
-                          _updateLanguage(value);
-                        }
-                      },
-                    );
-                  }).toList(),
+                    ),
+                ],
+              ),
             ),
           ],
         ),

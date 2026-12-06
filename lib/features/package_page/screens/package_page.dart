@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/error_card.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/loading.dart';
 import 'package:trelza_peekpub/features/package_page/services/info_service.dart';
