@@ -8,7 +8,6 @@ import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/home/presentation/screens/home.dart';
 import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
-import 'package:trelza_peekpub/features/settings/domain/app_language.dart';
 import 'package:trelza_peekpub/features/settings/domain/locale_repository.dart';
 import 'package:trelza_peekpub/features/settings/presentation/cubit/locale_cubit.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
@@ -35,10 +34,12 @@ class PeekPubApp extends StatelessWidget {
       ],
       child: BlocProvider(
         create: (_) => LocaleCubit(locales),
-        child: BlocBuilder<LocaleCubit, AppLanguage>(
-          builder: (context, language) => MaterialApp(
+        child: BlocBuilder<LocaleCubit, LocaleState>(
+          buildWhen: (previous, current) =>
+              previous.language != current.language,
+          builder: (context, state) => MaterialApp(
             title: 'Trelza PeekPub',
-            locale: Locale(language.code),
+            locale: Locale(state.language.code),
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             debugShowCheckedModeBanner: false,

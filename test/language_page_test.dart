@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trelza_peekpub/features/settings/data/shared_preferences_locale_repository.dart';
 import 'package:trelza_peekpub/features/settings/domain/app_language.dart';
+import 'package:trelza_peekpub/features/settings/domain/locale_repository.dart';
 import 'package:trelza_peekpub/features/settings/presentation/cubit/locale_cubit.dart';
 import 'package:trelza_peekpub/features/settings/presentation/screens/lang_page.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
@@ -20,14 +21,7 @@ void main() {
     testWidgets('loads app and Material strings for ${key.label}', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: Locale(key.code),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: const LangPage(),
-        ),
-      );
+      await tester.pumpWidget(_languageApp(_TestLocales(key)));
       await tester.pumpAndSettle();
 
       expect(find.text(value), findsOneWidget);
@@ -49,18 +43,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'language_code': 'en'});
     final preferences = await SharedPreferences.getInstance();
     await tester.pumpWidget(
-      BlocProvider(
-        create: (_) =>
-            LocaleCubit(SharedPreferencesLocaleRepository(preferences)),
-        child: BlocBuilder<LocaleCubit, AppLanguage>(
-          builder: (_, language) => MaterialApp(
-            locale: Locale(language.code),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: const LangPage(),
-          ),
-        ),
-      ),
+      _languageApp(SharedPreferencesLocaleRepository(preferences)),
     );
     await tester.pumpAndSettle();
 
@@ -74,4 +57,60 @@ void main() {
     );
     expect(group.groupValue, AppLanguage.spanish);
   });
+
+  testWidgets('retries a failed save for the already active language', (
+    tester,
+  ) async {
+    final repository = _TestLocales(AppLanguage.english)..failNextWrite = true;
+    await tester.pumpWidget(_languageApp(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Español'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Idioma'), findsOneWidget);
+    expect(repository.read(), AppLanguage.english);
+    final error = find.text('No se pudo guardar el idioma seleccionado.');
+    final retry = find.text('Reintentar');
+    expect(error, findsOneWidget);
+
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+
+    expect(repository.read(), AppLanguage.spanish);
+    expect(error, findsNothing);
+    expect(retry, findsNothing);
+  });
+}
+
+Widget _languageApp(LocaleRepository repository) => BlocProvider(
+  create: (_) => LocaleCubit(repository),
+  child: BlocBuilder<LocaleCubit, LocaleState>(
+    buildWhen: (previous, current) => previous.language != current.language,
+    builder: (_, state) => MaterialApp(
+      locale: Locale(state.language.code),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: const LangPage(),
+    ),
+  ),
+);
+
+class _TestLocales implements LocaleRepository {
+  _TestLocales(this._stored);
+
+  AppLanguage _stored;
+  bool failNextWrite = false;
+
+  @override
+  AppLanguage read() => _stored;
+
+  @override
+  Future<void> save(AppLanguage language) async {
+    if (failNextWrite) {
+      failNextWrite = false;
+      throw StateError('Write failed');
+    }
+    _stored = language;
+  }
 }

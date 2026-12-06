@@ -27,16 +27,18 @@ class TitleBlock extends StatelessWidget {
   Future<void> _openLink(
     BuildContext context,
     String? link, {
-    required String failureMessage,
+    required String unavailableMessage,
   }) async {
     final url = link == null ? null : Uri.tryParse(link);
+    var message = unavailableMessage;
     if (url != null &&
         (url.scheme == 'https' || url.scheme == 'http') &&
         url.host.isNotEmpty) {
+      message = context.loc.linkOpenFailed;
       try {
         if (await launchLink(url)) return;
       } catch (_) {
-        // Give the same feedback for a launcher error or a rejected URL.
+        // Show the same message when the launcher throws or returns false.
       }
     }
 
@@ -44,7 +46,7 @@ class TitleBlock extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: context.colorScheme.primary,
-        content: Text(failureMessage, style: context.textTheme.bodySmall),
+        content: Text(message, style: context.textTheme.bodySmall),
       ),
     );
   }
@@ -73,7 +75,7 @@ class TitleBlock extends StatelessWidget {
                 onPress: () => _openLink(
                   context,
                   pubdevLink,
-                  failureMessage: context.loc.notavailable,
+                  unavailableMessage: context.loc.notavailable,
                 ),
                 color: colors.primary,
                 title: 'Pub.dev',
@@ -85,7 +87,7 @@ class TitleBlock extends StatelessWidget {
                 onPress: () => _openLink(
                   context,
                   documentationLink,
-                  failureMessage: context.loc.notavailable,
+                  unavailableMessage: context.loc.notavailable,
                 ),
                 color: colors.tertiary,
                 title: 'Docs',
@@ -99,7 +101,7 @@ class TitleBlock extends StatelessWidget {
             onPress: () => _openLink(
               context,
               githubLink,
-              failureMessage: context.loc.noGit,
+              unavailableMessage: context.loc.noGit,
             ),
             color: colors.surface,
             title: 'GitHub',

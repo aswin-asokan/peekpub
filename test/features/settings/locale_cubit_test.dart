@@ -17,12 +17,12 @@ void main() {
     final cubit = LocaleCubit(repository);
     addTearDown(cubit.close);
 
-    expect(cubit.state, AppLanguage.hindi);
+    expect(cubit.state.language, AppLanguage.hindi);
     await cubit.select(AppLanguage.malayalam);
     expect(preferences.getString('language_code'), 'ml');
     final reloaded = LocaleCubit(repository);
     addTearDown(reloaded.close);
-    expect(reloaded.state, AppLanguage.malayalam);
+    expect(reloaded.state.language, AppLanguage.malayalam);
   });
 
   test('unsupported stored languages use English', () async {
@@ -42,7 +42,7 @@ void main() {
 
     final first = cubit.select(AppLanguage.spanish);
     final latest = cubit.select(AppLanguage.hindi);
-    expect(cubit.state, AppLanguage.hindi);
+    expect(cubit.state.language, AppLanguage.hindi);
 
     await tester.pump();
     expect(repository.writes, [AppLanguage.spanish]);
@@ -54,6 +54,29 @@ void main() {
     await Future.wait([first, latest]);
     expect(repository.read(), AppLanguage.hindi);
   });
+
+  testWidgets(
+    'ignores failure from an earlier selection of the same language',
+    (tester) async {
+      final repository = _QueuedLocales();
+      final cubit = LocaleCubit(repository);
+      addTearDown(cubit.close);
+
+      cubit.select(AppLanguage.spanish);
+      cubit.select(AppLanguage.hindi);
+      final latest = cubit.select(AppLanguage.spanish);
+      await tester.pump();
+      repository.completions.first.completeError(StateError('Write failed'));
+      await tester.pump();
+
+      expect(cubit.state.saveFailed, isFalse);
+      repository.completions.last.complete();
+      await tester.pump();
+      repository.completions.last.complete();
+      await latest;
+      expect(repository.read(), AppLanguage.spanish);
+    },
+  );
 }
 
 class _QueuedLocales implements LocaleRepository {

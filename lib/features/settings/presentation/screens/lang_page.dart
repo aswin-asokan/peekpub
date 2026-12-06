@@ -9,47 +9,57 @@ class LangPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selected = AppLanguage.fromCode(
-      Localizations.localeOf(context).languageCode,
-    );
+    final state = context.watch<LocaleCubit>().state;
     return Scaffold(
       appBar: AppBar(
         title: Text(context.loc.language, style: context.textTheme.titleLarge),
         centerTitle: true,
         backgroundColor: context.colorScheme.surface,
       ),
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(context.loc.chooseLang, style: context.textTheme.titleSmall),
-            const SizedBox(height: 12),
-            RadioGroup<AppLanguage>(
-              groupValue: selected,
-              onChanged: (language) {
-                if (language != null) {
-                  context.read<LocaleCubit>().select(language);
-                }
-              },
-              child: Column(
-                children: [
-                  for (final language in AppLanguage.values)
-                    RadioListTile<AppLanguage>(
-                      title: Text(
-                        language.label,
-                        style: context.textTheme.bodyMedium,
-                      ),
-                      value: language,
-                      fillColor: WidgetStatePropertyAll(
-                        context.colorScheme.primary,
-                      ),
+        children: [
+          Text(context.loc.chooseLang, style: context.textTheme.titleSmall),
+          const SizedBox(height: 12),
+          RadioGroup<AppLanguage>(
+            groupValue: state.language,
+            onChanged: (language) {
+              if (language != null) {
+                context.read<LocaleCubit>().select(language);
+              }
+            },
+            child: Column(
+              children: [
+                for (final language in AppLanguage.values)
+                  RadioListTile<AppLanguage>(
+                    title: Text(
+                      language.label,
+                      style: context.textTheme.bodyMedium,
                     ),
-                ],
+                    value: language,
+                    fillColor: WidgetStatePropertyAll(
+                      context.colorScheme.primary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (state.saveFailed) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(context.loc.languageSaveFailed),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () =>
+                    context.read<LocaleCubit>().select(state.language),
+                child: Text(context.loc.retry),
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }

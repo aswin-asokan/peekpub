@@ -41,10 +41,7 @@ void main() {
       await tester.tap(find.text('GitHub'));
       await tester.pumpAndSettle();
       expect(calls, [Uri.parse(link)]);
-      expect(
-        find.text('GitHub link is not available for this package.'),
-        findsOneWidget,
-      );
+      expect(find.text('Could not open the link.'), findsOneWidget);
     },
   );
 }
