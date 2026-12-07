@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/core/themes/dark_theme.dart';
 import 'package:trelza_peekpub/core/themes/light_theme.dart';
 import 'package:trelza_peekpub/features/home/data/package_service.dart';
@@ -13,19 +14,38 @@ import 'package:trelza_peekpub/features/settings/presentation/cubit/locale_cubit
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 
 class PeekPubApp extends StatefulWidget {
-  const PeekPubApp({super.key, required this.locales});
+  const PeekPubApp({super.key, required this.locales, required this.logger});
 
   final LocaleRepository locales;
+  final AppLogger logger;
 
   @override
   State<PeekPubApp> createState() => _PeekPubAppState();
 }
 
 class _PeekPubAppState extends State<PeekPubApp> {
-  final _router = createAppRouter();
+  late final _router = createAppRouter(logger: widget.logger);
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        final event = switch (state) {
+          AppLifecycleState.resumed => LogEvent.appResumed,
+          AppLifecycleState.hidden => LogEvent.appHidden,
+          AppLifecycleState.detached => LogEvent.appDetached,
+          AppLifecycleState.inactive || AppLifecycleState.paused => null,
+        };
+        if (event != null) widget.logger.record(event, LogOutcome.succeeded);
+      },
+    );
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _router.dispose();
     super.dispose();
   }
@@ -34,19 +54,24 @@ class _PeekPubAppState extends State<PeekPubApp> {
   Widget build(BuildContext context) {
     return MultiRepositoryProvider(
       providers: [
+        RepositoryProvider<AppLogger>.value(value: widget.logger),
         RepositoryProvider<http.Client>(
           create: (_) => http.Client(),
           dispose: (client) => client.close(),
         ),
         RepositoryProvider<PackageRepository>(
-          create: (context) => PackageService(context.read<http.Client>()),
+          create: (context) => PackageService(
+            context.read<http.Client>(),
+            logger: widget.logger,
+          ),
         ),
         RepositoryProvider<PackageDetailsRepository>(
-          create: (context) => PubDevService(context.read<http.Client>()),
+          create: (context) =>
+              PubDevService(context.read<http.Client>(), logger: widget.logger),
         ),
       ],
       child: BlocProvider(
-        create: (_) => LocaleCubit(widget.locales),
+        create: (_) => LocaleCubit(widget.locales, logger: widget.logger),
         child: BlocBuilder<LocaleCubit, LocaleState>(
           buildWhen: (previous, current) =>
               previous.language != current.language,

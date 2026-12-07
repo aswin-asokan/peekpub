@@ -69,5 +69,10 @@
     "@search": {},
     "loadMore": "और लोड करें",
     "loadMoreFailed": "और पैकेज लोड नहीं हो सके।",
-    "routeNotFound": "पेज नहीं मिला"
+    "routeNotFound": "पेज नहीं मिला",
+    "exportLogs": "लॉग निर्यात करें",
+    "logsExported": "लॉग निर्यात किए गए।",
+    "noLogsToExport": "निर्यात करने के लिए कोई लॉग नहीं हैं।",
+    "logExportFailed": "लॉग निर्यात नहीं किए जा सके।",
+    "shareFailed": "PeekPub साझा नहीं किया जा सका।"
 }

@@ -1,0 +1,44 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/core/logging/log_exporter.dart';
+import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_options.dart';
+import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+
+class ExportLogsOption extends StatefulWidget {
+  const ExportLogsOption({super.key, required this.exporter});
+
+  final LogExporter exporter;
+
+  @override
+  State<ExportLogsOption> createState() => _ExportLogsOptionState();
+}
+
+class _ExportLogsOptionState extends State<ExportLogsOption> {
+  var _exporting = false;
+
+  Future<void> _save() async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+
+    final result = await widget.exporter.save(title: context.loc.exportLogs);
+    if (!mounted) return;
+    setState(() => _exporting = false);
+
+    final message = switch (result) {
+      LogExportResult.saved => context.loc.logsExported,
+      LogExportResult.cancelled => null,
+      LogExportResult.empty => context.loc.noLogsToExport,
+      LogExportResult.failed => context.loc.logExportFailed,
+    };
+    if (message != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SettingsOptions(
+    icon: Icons.save_alt,
+    title: context.loc.exportLogs,
+    onTap: _exporting ? null : _save,
+  );
+}

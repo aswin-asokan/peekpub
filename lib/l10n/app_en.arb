@@ -67,5 +67,10 @@
     "@search": {},
     "loadMore": "Load more",
     "loadMoreFailed": "Could not load more packages.",
-    "routeNotFound": "Page not found"
+    "routeNotFound": "Page not found",
+    "exportLogs": "Export logs",
+    "logsExported": "Logs exported.",
+    "noLogsToExport": "No logs to export.",
+    "logExportFailed": "Could not export logs.",
+    "shareFailed": "Could not share PeekPub."
 }

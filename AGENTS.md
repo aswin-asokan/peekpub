@@ -35,6 +35,8 @@ Keep feature-specific code with its feature. Put reusable UI in `lib/shared/`. K
 
 - Log major operations and their outcomes, including app startup, data loading, pagination, settings changes, and recoverable and unexpected failures. Record an event name, timestamp, severity, and safe diagnostic fields such as an HTTP status or error category.
 - Keep personal details and secrets out of every log destination. Use an allowlist of safe fields. Exclude raw search input, credentials, tokens, request and response bodies, full URLs with query parameters, and unsanitized exception messages.
+- Route application diagnostics through `AppLogger`. The debug console and bounded in-memory fallback use the same formatted entries as persistent storage.
+- For HTTP diagnostics, use fixed endpoint templates, status codes, elapsed time, and process-local request numbers. For navigation, log the named screens. Keep URL parameters, authentication fields, and server trace IDs out of log lines.
 - Store log files in an app-private logs directory. Rotate files daily and keep only the five newest daily log files, including the current file. Remove older log files during startup or rotation.
 - Provide an **Export logs** action in Settings so users can save a copy to a folder they choose and share it. On Android, use the system Storage Access Framework picker to save the export through the returned URI. Export only after the user selects a destination. Avoid broad storage permissions, including `MANAGE_EXTERNAL_STORAGE`. [Android Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files) and [Google Play All files access policy](https://support.google.com/googleplay/android-developer/answer/10467955).
 

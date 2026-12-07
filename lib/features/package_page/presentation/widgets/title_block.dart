@@ -1,4 +1,6 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/link_button.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
@@ -30,6 +32,8 @@ class TitleBlock extends StatelessWidget {
     String? link, {
     required String unavailableMessage,
   }) async {
+    final logger = context.read<AppLogger?>();
+    logger?.record(LogEvent.externalLink, LogOutcome.started);
     final url = link == null ? null : Uri.tryParse(link);
     var message = unavailableMessage;
     if (url != null &&
@@ -37,12 +41,20 @@ class TitleBlock extends StatelessWidget {
         url.host.isNotEmpty) {
       message = context.loc.linkOpenFailed;
       try {
-        if (await launchLink(url)) return;
+        if (await launchLink(url)) {
+          logger?.record(LogEvent.externalLink, LogOutcome.succeeded);
+          return;
+        }
       } catch (_) {
         // Show the same message when the launcher throws or returns false.
       }
     }
 
+    logger?.record(
+      LogEvent.externalLink,
+      LogOutcome.failed,
+      failure: LogFailure.unavailable,
+    );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

@@ -67,5 +67,10 @@
     "@search": {},
     "loadMore": "Cargar más",
     "loadMoreFailed": "No se pudieron cargar más paquetes.",
-    "routeNotFound": "Página no encontrada"
+    "routeNotFound": "Página no encontrada",
+    "exportLogs": "Exportar registros",
+    "logsExported": "Registros exportados.",
+    "noLogsToExport": "No hay registros para exportar.",
+    "logExportFailed": "No se pudieron exportar los registros.",
+    "shareFailed": "No se pudo compartir PeekPub."
 }

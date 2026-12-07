@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
+import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/core/logging/log_store.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/list_card.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
@@ -18,7 +20,8 @@ void main() {
   ) async {
     final home = _Packages();
     final details = _PendingDetails();
-    final router = createAppRouter();
+    final logger = AppLogger(_NavigationLogStore());
+    final router = createAppRouter(logger: logger);
     addTearDown(router.dispose);
 
     await tester.pumpWidget(
@@ -83,6 +86,11 @@ void main() {
     expect(controller.offset, offset);
     expect(find.text(name), findsOneWidget);
     expect(home.queries, ['', 'query']);
+    final logs = await logger.snapshot();
+    expect(logs, contains('INFO  Navigation: launch -> home'));
+    expect(logs, contains('INFO  Navigation: home -> package'));
+    expect(logs, contains('INFO  Navigation: package -> home'));
+    expect(logs, isNot(contains(name)));
   });
 
   testWidgets(
@@ -135,6 +143,24 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path, '/');
     },
   );
+}
+
+class _NavigationLogStore implements LogStore {
+  final _contents = <String, String>{};
+
+  @override
+  Future<List<String>> days() async => _contents.keys.toList();
+
+  @override
+  Future<void> append(String day, String line) async {
+    _contents.update(day, (contents) => contents + line, ifAbsent: () => line);
+  }
+
+  @override
+  Future<String> read(String day) async => _contents[day]!;
+
+  @override
+  Future<void> delete(String day) async => _contents.remove(day);
 }
 
 PackageDetails _metadata() => PackageDetails(
