@@ -19,6 +19,7 @@ enum LogEvent {
   searchMetadata('Search metadata'),
   packageDetails('Package details'),
   languageSave('Save language'),
+  themeSave('Save theme'),
   externalLink('Open external link'),
   share('Share'),
   export('Export logs');
@@ -27,7 +28,7 @@ enum LogEvent {
   final String label;
 }
 
-enum LogRoute { home, package, settings, language, about, unknown }
+enum LogRoute { home, search, package, settings, language, about, unknown }
 
 enum PubDevEndpoint {
   packages('/api/packages'),

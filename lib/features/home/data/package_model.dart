@@ -1,4 +1,5 @@
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
+import 'package:trelza_peekpub/shared/package_release.dart';
 
 PackageInfo parsePackageInfo(Map<String, dynamic> json) {
   final latest = json['latest'] as Map<String, dynamic>?;
@@ -7,5 +8,7 @@ PackageInfo parsePackageInfo(Map<String, dynamic> json) {
     name: json['name'] as String? ?? 'Unknown Package',
     latestVersion: latest?['version'] as String? ?? 'N/A',
     description: pubspec?['description'] as String?,
+    publishedAt: parsePackagePublication(latest?['published']),
+    isDiscontinued: json['isDiscontinued'] == true,
   );
 }

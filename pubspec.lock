@@ -245,14 +245,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "18.1.5"
-  google_fonts:
-    dependency: "direct main"
-    description:
-      name: google_fonts
-      sha256: fdbbfbbb1a62f376ab29fa9627561d389751fb984da0b630ce3326e272911c8a
-      url: "https://pub.dev"
-    source: hosted
-    version: "9.0.0"
   hooks:
     dependency: transitive
     description:
@@ -277,6 +269,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.2"
+  hugeicons:
+    dependency: "direct main"
+    description:
+      name: hugeicons
+      sha256: b93f0b14acf5d7491a84950907ae93be56aa35a20cd5619fe1d706aa340d690b
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.4.0"
   intl:
     dependency: "direct main"
     description:

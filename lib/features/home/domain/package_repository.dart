@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:trelza_peekpub/features/home/domain/package_category.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 
 abstract interface class PackageRepository {
   Future<PackageListResult> fetchPackages({
     required String searchQuery,
+    PackageCategory? category = PackageCategory.latest,
     Uri? continuation,
     PackageRequestCancellation? cancellation,
     bool refreshMetadata = false,

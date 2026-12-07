@@ -20,17 +20,14 @@ abstract final class AppStyles {
   static const dividerThickness = 1.0;
   static const metadataDividerWidth = 15.0;
   static const buttonMinHeight = 50.0;
-  static const searchAreaHeight = 80.0;
-  static const homeAppBarHeight = 130.0;
+  static const searchToolbarHeight = 64.0;
   static const platformIconSize = 25.0;
   static const settingsIconSize = 25.0;
   static const actionIconSize = 20.0;
   static const feedbackIconSize = 48.0;
-  static const toolbarLogoHeight = 30.0;
   static const settingsLogoHeight = 100.0;
   static const aboutLogoHeight = 90.0;
   static const versionBadgeWidth = 80.0;
-  static const statusBadgeWidth = 120.0;
 
   static const mutedFeedbackColor = Colors.grey;
   static BoxDecoration cardDecoration(Color color) => BoxDecoration(
@@ -39,11 +36,6 @@ abstract final class AppStyles {
     boxShadow: const [
       BoxShadow(color: Color(0x1e000000), offset: Offset(0, 2), blurRadius: 10),
     ],
-  );
-
-  static OutlineInputBorder searchBorder(Color color) => OutlineInputBorder(
-    borderRadius: const BorderRadius.all(Radius.circular(cardRadius)),
-    borderSide: BorderSide(color: color),
   );
 
   static RoundedRectangleBorder buttonShape(double radius) =>

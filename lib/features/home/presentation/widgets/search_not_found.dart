@@ -1,3 +1,4 @@
+import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/ui/font_styles.dart';
@@ -13,8 +14,8 @@ class SearchNotFound extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.search_off,
+            const HugeIcon(
+              icon: HugeIcons.strokeRoundedSearchAlert,
               color: AppStyles.mutedFeedbackColor,
               size: AppStyles.feedbackIconSize,
             ),

@@ -31,6 +31,7 @@ Future<void> main() async {
     runApp(
       PeekPubApp(
         locales: SharedPreferencesLocaleRepository(preferences),
+        preferences: preferences,
         logger: logger,
       ),
     );

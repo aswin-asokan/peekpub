@@ -1,8 +1,9 @@
-part of 'home_bloc.dart';
+part of 'package_list_bloc.dart';
 
-final class HomeState {
-  const HomeState._({
+final class PackageListState {
+  const PackageListState._({
     this.query = '',
+    this.category,
     this.packages = const [],
     this.continuation,
     this.isLoading = false,
@@ -10,6 +11,7 @@ final class HomeState {
   });
 
   final String query;
+  final PackageCategory? category;
   final List<PackageInfo> packages;
   final Uri? continuation;
   final bool isLoading;

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
-import 'package:trelza_peekpub/features/home/presentation/bloc/home_bloc.dart';
+import 'package:trelza_peekpub/features/home/presentation/bloc/package_list_bloc.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/list_card.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/list_end.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/search_not_found.dart';
@@ -15,28 +15,64 @@ class PackageListBody extends StatelessWidget {
     required this.state,
     required this.scrollController,
     required this.onRefresh,
+    this.onPullRefresh,
+    this.isPullRefreshing = false,
     required this.onLoadMore,
     required this.onPackageSelected,
   });
 
-  final HomeState state;
+  final PackageListState state;
   final ScrollController scrollController;
   final VoidCallback onRefresh;
+  final Future<void> Function()? onPullRefresh;
+  final bool isPullRefreshing;
   final VoidCallback onLoadMore;
   final ValueChanged<PackageInfo> onPackageSelected;
 
   @override
   Widget build(BuildContext context) {
+    final pullRefresh = onPullRefresh;
+    if (pullRefresh == null) return _buildList(context, null);
+
+    return RefreshIndicator(
+      onRefresh: pullRefresh,
+      child: _buildList(context, const AlwaysScrollableScrollPhysics()),
+    );
+  }
+
+  Widget _buildList(BuildContext context, ScrollPhysics? physics) {
     final packages = state.packages;
     final error = state.error;
     if (packages.isEmpty && !state.isLoading && !state.hasMore) {
       if (error != null) {
         return SingleChildScrollView(
+          controller: scrollController,
+          physics: physics,
           child: ErrorCard(
             error: error,
             onPress: onRefresh,
             label: context.loc.retry,
           ),
+        );
+      }
+      if (state.query.isEmpty) {
+        return CustomScrollView(
+          controller: scrollController,
+          physics: physics,
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppStyles.feedbackInset),
+                  child: Text(
+                    context.loc.categoryEmpty,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ),
+          ],
         );
       }
       if (state.query.isNotEmpty) {
@@ -50,7 +86,7 @@ class PackageListBody extends StatelessWidget {
 
     final Widget? footer;
     if (state.isLoading) {
-      footer = const Loading();
+      footer = isPullRefreshing ? null : const Loading();
     } else if (state.hasMore) {
       footer = Padding(
         padding: const EdgeInsets.all(AppStyles.feedbackInset),
@@ -76,6 +112,7 @@ class PackageListBody extends StatelessWidget {
 
     return ListView.builder(
       controller: scrollController,
+      physics: physics,
       itemCount: packages.length + (footer == null ? 0 : 1),
       itemBuilder: (context, index) {
         if (index == packages.length) return footer;
@@ -87,6 +124,8 @@ class PackageListBody extends StatelessWidget {
               ? 'no description'
               : description,
           version: package.latestVersion,
+          publishedAt: package.publishedAt,
+          isDiscontinued: package.isDiscontinued,
           onPress: () => onPackageSelected(package),
         );
       },

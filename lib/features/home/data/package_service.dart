@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/home/data/package_model.dart';
+import 'package:trelza_peekpub/features/home/domain/package_category.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 
@@ -24,11 +25,12 @@ class PackageService implements PackageRepository {
   @override
   Future<PackageListResult> fetchPackages({
     required String searchQuery,
+    PackageCategory? category = PackageCategory.latest,
     Uri? continuation,
     PackageRequestCancellation? cancellation,
     bool refreshMetadata = false,
   }) async {
-    final isSearch = searchQuery.isNotEmpty;
+    final isSearch = searchQuery.trim().isNotEmpty;
     final event = switch ((isSearch, continuation != null)) {
       (true, true) => LogEvent.searchNextPage,
       (true, false) => LogEvent.search,
@@ -36,13 +38,29 @@ class PackageService implements PackageRepository {
       (false, false) => LogEvent.browse,
     };
     _logger?.record(event, LogOutcome.started);
-    final path = isSearch ? '/api/search' : '/api/packages';
+    const path = '/api/search';
+    final filter = switch (category) {
+      PackageCategory.flutterFavorites => 'is:flutter-favorite',
+      PackageCategory.topFlutter => 'sdk:flutter',
+      PackageCategory.topDart => 'sdk:dart',
+      _ => '',
+    };
+    // pub.dev resolves repeated predicates in order. Keep the category last
+    // so a typed negation cannot disable it, and match canonical next URLs.
+    final text = searchQuery.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final query = [text, filter].where((part) => part.isNotEmpty).join(' ');
+    final sort = switch (category) {
+      PackageCategory.trending => 'trending',
+      PackageCategory.latest when !isSearch => 'updated',
+      _ => null,
+    };
+    final parameters = <String, String>{
+      if (query.isNotEmpty) 'q': query,
+      'sort': ?sort,
+    };
     final url = continuation == null
-        ? Uri.https('pub.dev', path, {
-            if (isSearch) 'q': searchQuery,
-            'page': '1',
-          })
-        : _continuation(continuation.toString(), path, searchQuery);
+        ? Uri.https('pub.dev', path, {...parameters, 'page': '1'})
+        : _continuation(continuation.toString(), parameters);
 
     if (url == null) {
       _logger?.record(
@@ -54,11 +72,7 @@ class PackageService implements PackageRepository {
     }
 
     try {
-      final response = await _get(
-        url,
-        cancellation,
-        isSearch ? PubDevEndpoint.search : PubDevEndpoint.packages,
-      );
+      final response = await _get(url, cancellation, PubDevEndpoint.search);
       if (response.statusCode != 200) {
         _logger?.record(
           event,
@@ -76,17 +90,24 @@ class PackageService implements PackageRepository {
       final packageJson = entries.cast<Map<String, dynamic>>();
       final next = _continuation(
         data['next_url'] ?? data['nextUrl'] ?? data['next'],
-        path,
-        searchQuery,
+        parameters,
       );
-      final packages = isSearch
-          ? await _fetchSearchDetails(
-              packageJson,
-              cancellation,
-              refreshMetadata,
-            )
-          : packageJson.map(parsePackageInfo).toList();
+      final packages = await _fetchSearchDetails(
+        packageJson,
+        cancellation,
+        refreshMetadata,
+      );
 
+      if (packageJson.isNotEmpty &&
+          packages.isEmpty &&
+          !(cancellation?.isCancelled ?? false)) {
+        _logger?.record(
+          event,
+          LogOutcome.failed,
+          failure: LogFailure.unavailable,
+        );
+        return const PackageListFailure('Could not load package metadata.');
+      }
       _logger?.record(
         event,
         (cancellation?.isCancelled ?? false)
@@ -114,7 +135,7 @@ class PackageService implements PackageRepository {
     }
   }
 
-  Uri? _continuation(Object? value, String path, String query) {
+  Uri? _continuation(Object? value, Map<String, String> parameters) {
     if (value is! String) return null;
     final url = Uri.tryParse(value);
     if (url == null ||
@@ -123,20 +144,23 @@ class PackageService implements PackageRepository {
         url.port != 443 ||
         url.userInfo.isNotEmpty ||
         url.hasFragment ||
-        url.path != path) {
+        url.path != '/api/search') {
       return null;
     }
-    final queries = url.queryParametersAll['q'];
-    if (queries != null &&
-        (query.isEmpty || queries.length != 1 || queries.single != query)) {
+    final actual = url.queryParametersAll;
+    if (actual.keys.any((key) => !{'q', 'sort', 'page'}.contains(key)) ||
+        actual.values.any((values) => values.length != 1)) {
       return null;
     }
-    if (query.isNotEmpty && queries == null) {
-      return url.replace(
-        queryParameters: {...url.queryParametersAll, 'q': query},
-      );
+    final page = int.tryParse(actual['page']?.single ?? '');
+    if (page == null || page < 1) return null;
+    for (final key in ['q', 'sort']) {
+      if (actual[key]?.single != parameters[key]) return null;
     }
-    return url;
+    return Uri.https('pub.dev', '/api/search', {
+      ...parameters,
+      'page': '$page',
+    });
   }
 
   Future<http.Response> _get(

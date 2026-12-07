@@ -25,7 +25,7 @@ class VersionDate extends StatelessWidget {
   final String sdkVersion;
   @override
   Widget build(BuildContext context) {
-    final published = VersionInfo(title: context.loc.published, info: date);
+    final published = VersionInfo(title: context.loc.updatedOn, info: date);
     final sdk = VersionInfo(
       title: "SDK ${context.loc.version}",
       info: sdkVersion,

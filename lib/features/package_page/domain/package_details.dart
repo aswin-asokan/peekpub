@@ -6,7 +6,7 @@ class PackageDetails {
     this.version,
     this.description,
     this.isDiscontinued,
-    required this.publishedDate,
+    this.publishedAt,
     this.sdkVersion,
     this.flutterVersion,
     required Iterable<String> platforms,
@@ -18,7 +18,7 @@ class PackageDetails {
   final String? version;
   final String? description;
   final bool? isDiscontinued;
-  final String publishedDate;
+  final DateTime? publishedAt;
   final String? sdkVersion;
   final String? flutterVersion;
   final List<String> platforms;

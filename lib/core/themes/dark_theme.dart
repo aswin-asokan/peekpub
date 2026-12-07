@@ -2,10 +2,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/ui/font_styles.dart';
 
 final darkmode = ThemeData(
+  fontFamily: FontStyles.family,
   colorScheme: _colors,
-  scaffoldBackgroundColor: Color(0xff131316),
+  scaffoldBackgroundColor: _background,
+  appBarTheme: AppBarThemeData(
+    centerTitle: true,
+    backgroundColor: _background,
+    foregroundColor: _colors.onSurface,
+  ),
   textTheme: FontStyles.textTheme(_colors, dark: true),
 );
+
+const _background = Color(0xff131316);
 
 const _colors = ColorScheme.dark(
   primary: Color(0xff154467),

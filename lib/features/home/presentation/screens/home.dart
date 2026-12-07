@@ -2,10 +2,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
-import 'package:trelza_peekpub/features/home/presentation/bloc/home_bloc.dart';
+import 'package:trelza_peekpub/features/home/presentation/bloc/package_list_bloc.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/home_app_bar.dart';
+import 'package:trelza_peekpub/features/home/presentation/widgets/package_category_chips.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/package_list_body.dart';
-import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
@@ -13,30 +13,31 @@ class Home extends StatelessWidget {
   const Home({
     super.key,
     required this.onPackageSelected,
-    required this.onSettings,
+    required this.onSearch,
   });
 
   final ValueChanged<PackageInfo> onPackageSelected;
-  final VoidCallback onSettings;
+  final VoidCallback onSearch;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) =>
-          HomeBloc(context.read<PackageRepository>())..add(const HomeStarted()),
+          PackageListBloc.browse(context.read<PackageRepository>())
+            ..add(const PackageListStarted()),
       child: _HomeView(
         onPackageSelected: onPackageSelected,
-        onSettings: onSettings,
+        onSearch: onSearch,
       ),
     );
   }
 }
 
 class _HomeView extends StatefulWidget {
-  const _HomeView({required this.onPackageSelected, required this.onSettings});
+  const _HomeView({required this.onPackageSelected, required this.onSearch});
 
   final ValueChanged<PackageInfo> onPackageSelected;
-  final VoidCallback onSettings;
+  final VoidCallback onSearch;
 
   @override
   State<_HomeView> createState() => _HomeViewState();
@@ -44,48 +45,62 @@ class _HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<_HomeView> {
   final _scrollController = ScrollController();
-  final _searchController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _searchController.addListener(_onSearchChanged);
-  }
-
-  void _onSearchChanged() {
-    context.read<HomeBloc>().add(HomeQueryChanged(_searchController.text));
-  }
+  bool _isPullRefreshing = false;
 
   void _refresh() {
-    context.read<HomeBloc>().add(const HomeRefreshRequested());
+    context.read<PackageListBloc>().add(const PackageListRefreshRequested());
+  }
+
+  Future<void> _pullToRefresh() async {
+    setState(() => _isPullRefreshing = true);
+    try {
+      await context.read<PackageListBloc>().refresh();
+    } finally {
+      if (mounted) setState(() => _isPullRefreshing = false);
+    }
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
-    _searchController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: HomeAppBar(
-        title: context.loc.home,
-        searchController: _searchController,
-        onRefresh: _refresh,
-        onSettings: widget.onSettings,
-      ),
-      body: BlocBuilder<HomeBloc, HomeState>(
+      appBar: HomeAppBar(onSearch: widget.onSearch),
+      body: BlocConsumer<PackageListBloc, PackageListState>(
+        listenWhen: (previous, current) =>
+            previous.category != current.category,
+        listener: (context, state) {
+          if (_scrollController.hasClients) _scrollController.jumpTo(0);
+        },
         builder: (context, state) => AppLayout(
           childGutter: AppStyles.itemGap,
-          child: PackageListBody(
-            state: state,
-            scrollController: _scrollController,
-            onRefresh: _refresh,
-            onLoadMore: () =>
-                context.read<HomeBloc>().add(const HomeNextPageRequested()),
-            onPackageSelected: widget.onPackageSelected,
+          child: Column(
+            children: [
+              PackageCategoryChips(
+                selected: state.category!,
+                onSelected: (category) => context.read<PackageListBloc>().add(
+                  PackageCategoryChanged(category),
+                ),
+              ),
+              const SizedBox(height: AppStyles.smallGap),
+              Expanded(
+                child: PackageListBody(
+                  state: state,
+                  scrollController: _scrollController,
+                  onRefresh: _refresh,
+                  onPullRefresh: _pullToRefresh,
+                  isPullRefreshing: _isPullRefreshing,
+                  onLoadMore: () => context.read<PackageListBloc>().add(
+                    const PackageListNextPageRequested(),
+                  ),
+                  onPackageSelected: widget.onPackageSelected,
+                ),
+              ),
+            ],
           ),
         ),
       ),

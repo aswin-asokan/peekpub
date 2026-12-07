@@ -1,3 +1,5 @@
+import 'package:trelza_peekpub/features/home/domain/package_category.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -8,6 +10,143 @@ import 'package:trelza_peekpub/features/home/data/package_service.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 
 void main() {
+  final modes = <PackageCategory?, Map<String, String>>{
+    null: {},
+    PackageCategory.latest: {'sort': 'updated'},
+    PackageCategory.flutterFavorites: {'q': 'is:flutter-favorite'},
+    PackageCategory.trending: {'sort': 'trending'},
+    PackageCategory.topFlutter: {'q': 'sdk:flutter'},
+    PackageCategory.topDart: {'q': 'sdk:dart'},
+  };
+  for (final mode in modes.entries) {
+    for (final text in ['', 'http & client']) {
+      test(
+        '${mode.key?.name ?? 'no category'} preserves the query on both pages',
+        () async {
+          final expected = {...mode.value};
+          if (text.isNotEmpty) {
+            if (mode.key == PackageCategory.latest) expected.remove('sort');
+            expected['q'] = [text, expected['q']].whereType<String>().join(' ');
+          }
+          var pages = 0;
+          var metadata = 0;
+          final client = MockClient((request) async {
+            if (request.url.path != '/api/search') {
+              metadata++;
+              return http.Response(jsonEncode(_package('example')), 200);
+            }
+            pages++;
+            expect(request.url.queryParameters, {
+              ...expected,
+              'page': '$pages',
+            });
+            return http.Response(
+              jsonEncode({
+                'packages': [
+                  {'package': 'example'},
+                ],
+                if (pages == 1)
+                  'next': Uri.https('pub.dev', '/api/search', {
+                    ...expected,
+                    'page': '2',
+                  }).toString(),
+              }),
+              200,
+            );
+          });
+          addTearDown(client.close);
+          final service = PackageService(client);
+          final first = await service.fetchPackages(
+            searchQuery: text,
+            category: mode.key,
+          ) as PackageListPage;
+          expect(first.packages.single.latestVersion, '1.2.3');
+          expect(first.packages.single.publishedAt, DateTime.utc(2025, 2, 3));
+          expect(first.packages.single.isDiscontinued, isTrue);
+          expect(first.continuation, isNotNull);
+          final second = await service.fetchPackages(
+            searchQuery: text,
+            category: mode.key,
+            continuation: first.continuation,
+          ) as PackageListPage;
+          expect(second.continuation, isNull);
+          expect(metadata, 1);
+        },
+      );
+    }
+  }
+
+  test(
+    'rejects unsafe or mismatched category continuations before requesting',
+    () async {
+      final client = MockClient((_) async => throw StateError('must not send'));
+      addTearDown(client.close);
+      final service = PackageService(client);
+      for (final value in [
+        'http://pub.dev/api/search?sort=trending&page=2',
+        'https://other.test/api/search?sort=trending&page=2',
+        'https://pub.dev/api/packages?sort=trending&page=2',
+        'https://pub.dev/api/search?sort=updated&page=2',
+        'https://pub.dev/api/search?page=2',
+        'https://pub.dev/api/search?sort=trending&sort=updated&page=2',
+        'https://pub.dev/api/search?sort=trending&page=2&page=3',
+        'https://pub.dev/api/search?sort=trending&page=0',
+        'https://pub.dev/api/search?sort=trending&page=2&q=other',
+        'https://pub.dev/api/search?sort=trending&page=2#fragment',
+      ]) {
+        expect(
+          await service.fetchPackages(
+            searchQuery: '',
+            category: PackageCategory.trending,
+            continuation: Uri.parse(value),
+          ),
+          isA<PackageListFailure>(),
+        );
+      }
+    },
+  );
+
+  test(
+    'failed metadata remains retryable rather than appearing empty',
+    () async {
+      var fail = true;
+      final client = MockClient((request) async {
+        if (request.url.path == '/api/search') {
+          return http.Response('{"packages":[{"package":"example"}]}', 200);
+        }
+        return fail
+            ? http.Response('', 503)
+            : http.Response(jsonEncode(_package('example')), 200);
+      });
+      addTearDown(client.close);
+      final service = PackageService(client);
+      expect(
+        await service.fetchPackages(searchQuery: ''),
+        isA<PackageListFailure>(),
+      );
+      fail = false;
+      expect(
+        await service.fetchPackages(searchQuery: ''),
+        isA<PackageListPage>(),
+      );
+    },
+  );
+
+  test('normalizes whitespace and keeps category predicate last', () async {
+    final client = MockClient((request) async {
+      expect(
+        request.url.queryParameters['q'],
+        '-is:flutter-favorite http client is:flutter-favorite',
+      );
+      return http.Response('{"packages":[]}', 200);
+    });
+    addTearDown(client.close);
+    await PackageService(client).fetchPackages(
+      searchQuery: '  -is:flutter-favorite  http\nclient ',
+      category: PackageCategory.flutterFavorites,
+    );
+  });
+
   test('search limits concurrency and reuses recent metadata', () async {
     final started = Completer<void>();
     final release = Completer<void>();
@@ -91,12 +230,17 @@ void main() {
     'browse decodes package metadata and recognizes the next page',
     () async {
       final client = MockClient((request) async {
-        expect(request.url.path, '/api/packages');
-        expect(request.url.queryParameters, {'page': '2'});
+        if (request.url.path != '/api/search') {
+          return http.Response(jsonEncode(_package('example')), 200);
+        }
+        expect(request.url.path, '/api/search');
+        expect(request.url.queryParameters, {'sort': 'updated', 'page': '2'});
         return http.Response(
           jsonEncode({
-            'packages': [_package('example')],
-            'next_url': 'https://pub.dev/api/packages?page=3',
+            'packages': [
+              {'package': 'example'},
+            ],
+            'next_url': 'https://pub.dev/api/search?sort=updated&page=3',
           }),
           200,
         );
@@ -105,7 +249,9 @@ void main() {
 
       final result = await PackageService(client).fetchPackages(
         searchQuery: '',
-        continuation: Uri.parse('https://pub.dev/api/packages?page=2'),
+        continuation: Uri.parse(
+          'https://pub.dev/api/search?sort=updated&page=2',
+        ),
       );
       final page = result as PackageListPage;
       expect(page.packages.single.latestVersion, '1.2.3');
@@ -129,7 +275,10 @@ void main() {
                 {'package': 'missing'},
                 {'package': 'normal'},
               ],
-              'next': 'https://pub.dev/api/search?page=2',
+              'next': Uri.https('pub.dev', '/api/search', {
+                'q': 'a&b + c',
+                'page': '2',
+              }).toString(),
             }),
             200,
           );
@@ -146,6 +295,7 @@ void main() {
       expect(requested.first.queryParameters, {'q': 'a&b + c', 'page': '1'});
       expect(requested[1].toString(), endsWith('/api/packages/a%2Fb'));
       expect(page.packages.map((package) => package.name), ['a/b', 'normal']);
+      expect(page.packages.last.publishedAt, isNull);
       expect(page.continuation, isNotNull);
     },
   );
@@ -153,8 +303,10 @@ void main() {
 
 Map<String, Object> _package(String name) => {
   'name': name,
+  'isDiscontinued': true,
   'latest': {
     'version': '1.2.3',
+    'published': name == 'normal' ? 123 : '2025-02-03T00:00:00Z',
     'pubspec': {'description': 'Description'},
   },
 };

@@ -15,9 +15,9 @@ class LangPage extends StatelessWidget {
     final state = context.watch<LocaleCubit>().state;
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.loc.language, style: context.textTheme.titleLarge),
-        centerTitle: true,
+        title: Text(context.loc.language),
         backgroundColor: context.colorScheme.surface,
+        foregroundColor: context.colorScheme.onSurface,
       ),
       body: AppLayout(
         maxWidth: ResponsiveLayout.settingsWidth,

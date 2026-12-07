@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_options.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
@@ -6,6 +7,7 @@ import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/core/logging/log_exporter.dart';
+import 'package:trelza_peekpub/features/settings/presentation/cubit/theme_cubit.dart';
 import 'package:trelza_peekpub/features/settings/presentation/settings_links.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/export_logs_option.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
@@ -20,11 +22,14 @@ class Settings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final logger = context.read<AppLogger?>();
+    final theme = context.watch<ThemeCubit?>();
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.loc.settings, style: context.textTheme.titleLarge),
-        centerTitle: true,
-        backgroundColor: context.colorScheme.surface,
+        title: Text(context.loc.settings),
+        automaticallyImplyLeading: false,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+        scrolledUnderElevation: 0,
       ),
       body: AppLayout(
         maxWidth: ResponsiveLayout.settingsWidth,
@@ -66,13 +71,14 @@ class Settings extends StatelessWidget {
                 CustomContainer(
                   spacing: AppStyles.settingsGroupGap,
                   children: [
+                    if (theme != null) _DarkModeOption(theme: theme),
                     SettingsOptions(
-                      icon: Icons.language,
+                      icon: HugeIcons.strokeRoundedLanguageSquare,
                       title: context.loc.language,
                       onTap: onLanguage,
                     ),
                     SettingsOptions(
-                      icon: Icons.info_outline,
+                      icon: HugeIcons.strokeRoundedInfo,
                       title: context.loc.about,
                       onTap: onAbout,
                     ),
@@ -84,12 +90,12 @@ class Settings extends StatelessWidget {
                   spacing: AppStyles.settingsGroupGap,
                   children: [
                     SettingsOptions(
-                      icon: Icons.share,
+                      icon: HugeIcons.strokeRoundedShare08,
                       title: context.loc.share,
                       onTap: () => _share(context, logger),
                     ),
                     SettingsOptions(
-                      icon: Icons.apps,
+                      icon: HugeIcons.strokeRoundedShare08,
                       title: context.loc.more,
                       onTap: () {
                         openSettingsLink(
@@ -99,7 +105,7 @@ class Settings extends StatelessWidget {
                       },
                     ),
                     SettingsOptions(
-                      icon: Icons.coffee_rounded,
+                      icon: HugeIcons.strokeRoundedCoffee03,
                       title: context.loc.coffee,
                       onTap: () {
                         openSettingsLink(
@@ -111,6 +117,70 @@ class Settings extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DarkModeOption extends StatelessWidget {
+  const _DarkModeOption({required this.theme});
+
+  final ThemeCubit theme;
+
+  Future<void> _setDarkMode(BuildContext context, bool enabled) async {
+    final saved = await theme.setDarkMode(enabled);
+    if (saved || !context.mounted) return;
+
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.loc.themeSaveFailed)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colorScheme;
+    final inactiveAccent = colors.brightness == Brightness.light
+        ? colors.onTertiary
+        : colors.onSecondary;
+    final enabled = switch (theme.state.mode) {
+      ThemeMode.system =>
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+      ThemeMode.light => false,
+      ThemeMode.dark => true,
+    };
+
+    return MergeSemantics(
+      child: SettingsOptions(
+        icon: HugeIcons.strokeRoundedMoon02,
+        title: context.loc.darkMode,
+        onTap: theme.state.saving
+            ? null
+            : () => _setDarkMode(context, !enabled),
+        trailing: SizedBox(
+          height: AppStyles.settingsIconSize,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Switch(
+              value: enabled,
+              onChanged: theme.state.saving
+                  ? null
+                  : (value) => _setDarkMode(context, value),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: EdgeInsets.zero,
+              inactiveThumbColor: inactiveAccent,
+              inactiveTrackColor: Color.alphaBlend(
+                inactiveAccent.withValues(alpha: 0.14),
+                colors.secondary,
+              ),
+              trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.selected) ||
+                    states.contains(WidgetState.disabled)) {
+                  return null;
+                }
+                return inactiveAccent;
+              }),
             ),
           ),
         ),

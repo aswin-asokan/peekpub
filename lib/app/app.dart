@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/core/themes/dark_theme.dart';
 import 'package:trelza_peekpub/core/themes/light_theme.dart';
@@ -11,12 +12,19 @@ import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/settings/domain/locale_repository.dart';
 import 'package:trelza_peekpub/features/settings/presentation/cubit/locale_cubit.dart';
+import 'package:trelza_peekpub/features/settings/presentation/cubit/theme_cubit.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 
 class PeekPubApp extends StatefulWidget {
-  const PeekPubApp({super.key, required this.locales, required this.logger});
+  const PeekPubApp({
+    super.key,
+    required this.locales,
+    required this.preferences,
+    required this.logger,
+  });
 
   final LocaleRepository locales;
+  final SharedPreferences preferences;
   final AppLogger logger;
 
   @override
@@ -70,21 +78,35 @@ class _PeekPubAppState extends State<PeekPubApp> {
               PubDevService(context.read<http.Client>(), logger: widget.logger),
         ),
       ],
-      child: BlocProvider(
-        create: (_) => LocaleCubit(widget.locales, logger: widget.logger),
-        child: BlocBuilder<LocaleCubit, LocaleState>(
-          buildWhen: (previous, current) =>
-              previous.language != current.language,
-          builder: (context, state) => MaterialApp.router(
-            title: 'Trelza PeekPub',
-            locale: Locale(state.language.code),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            debugShowCheckedModeBanner: false,
-            theme: lightmode,
-            darkTheme: darkmode,
-            routerConfig: _router,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (_) => LocaleCubit(widget.locales, logger: widget.logger),
           ),
+          BlocProvider(
+            create: (_) => ThemeCubit(widget.preferences, widget.logger),
+          ),
+        ],
+        child: Builder(
+          builder: (context) {
+            final language = context.select((LocaleCubit cubit) {
+              return cubit.state.language;
+            });
+            final themeMode = context.select((ThemeCubit cubit) {
+              return cubit.state.mode;
+            });
+            return MaterialApp.router(
+              title: 'Trelza PeekPub',
+              locale: Locale(language.code),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              debugShowCheckedModeBanner: false,
+              theme: lightmode,
+              darkTheme: darkmode,
+              themeMode: themeMode,
+              routerConfig: _router,
+            );
+          },
         ),
       ),
     );

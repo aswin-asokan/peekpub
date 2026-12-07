@@ -38,9 +38,30 @@
     "@noGit": {},
     "linkOpenFailed": "Could not open the link.",
     "languageSaveFailed": "Could not save the selected language.",
+    "darkMode": "Dark mode",
+    "themeSaveFailed": "Could not save the selected theme.",
     "retry": "Retry",
+    "updatedOn": "Updated on",
+    "updatedOnDate": "Updated on {date}",
     "published":"Published on",
     "@published": {},
+    "packageReleaseDate": "{date}",
+    "goodMaintenance": "Good maintenance",
+    "moderateMaintenance": "Moderate maintenance",
+    "lowMaintenance": "Low maintenance",
+    "maintenanceBasedOnRelease": "Maintenance rating is based on time since the version was published on pub.dev.",
+    "@updatedOnDate": {
+        "description": "Latest pub.dev publication date shown on a package card",
+        "placeholders": {
+            "date": {"type": "DateTime", "format": "yMMMd"}
+        }
+    },
+    "@packageReleaseDate": {
+        "description": "Latest pub.dev publication date shown in package details",
+        "placeholders": {
+            "date": {"type": "DateTime", "format": "yMMMd"}
+        }
+    },
     "about":"About App",
     "@about": {},
     "fullInfo":"Trezla PeekPub is your go-to companion for discovering, tracking, and exploring packages from pub.dev. Whether you're a Flutter beginner or an experienced developer, PeekPub makes it easy to browse detailed package information, check platform compatibility, and jump directly to official documentation and source code.",
@@ -64,13 +85,22 @@
     "coffee":"Buy me a Coffee",
     "@coffee": {},
     "search":"Search",
+    "searchResults": "Results",
+    "clearSearch": "Clear search",
     "@search": {},
     "loadMore": "Load more",
     "loadMoreFailed": "Could not load more packages.",
     "routeNotFound": "Page not found",
+    "pressBackAgainToClose": "Press back again to close the app",
     "exportLogs": "Export logs",
     "logsExported": "Logs exported.",
     "noLogsToExport": "No logs to export.",
     "logExportFailed": "Could not export logs.",
-    "shareFailed": "Could not share PeekPub."
+    "shareFailed": "Could not share PeekPub.",
+    "categoryLatest": "Latest",
+    "categoryFlutterFavorites": "Flutter favorites",
+    "categoryTrending": "Trending",
+    "categoryTopFlutter": "Top Flutter packages",
+    "categoryTopDart": "Top Dart packages",
+    "categoryEmpty": "No packages found in this category."
 }

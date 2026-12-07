@@ -1,23 +1,76 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:trelza_peekpub/features/home/domain/package_info.dart';
-import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/core/logging/log_store.dart';
+import 'package:trelza_peekpub/features/home/domain/package_category.dart';
+import 'package:trelza_peekpub/features/home/domain/package_info.dart';
+import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/list_card.dart';
+import 'package:trelza_peekpub/features/home/presentation/widgets/package_search_bar.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
+import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 
 void main() {
-  testWidgets('package route keeps Home query, results and scroll position', (
+  testWidgets('Android Back confirms before closing from a root tab', (
     tester,
   ) async {
+    final router = createAppRouter(initialLocation: '/settings');
+    addTearDown(router.dispose);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var closeRequests = 0;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.pop') closeRequests++;
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp.router(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        routerConfig: router,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final prompt = find.text('Press back again to close the app');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(prompt, findsOneWidget);
+    expect(closeRequests, 0);
+    expect(router.routeInformationProvider.value.uri.path, '/settings');
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(prompt, findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(prompt, findsOneWidget);
+    expect(closeRequests, 0);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(closeRequests, 1);
+    expect(prompt, findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('search debounces typing and Back preserves Search and Home', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final home = _Packages();
     final details = _PendingDetails();
     final logger = AppLogger(_NavigationLogStore());
@@ -31,6 +84,12 @@ void main() {
           RepositoryProvider<PackageDetailsRepository>.value(value: details),
         ],
         child: MaterialApp.router(
+          theme: ThemeData(
+            colorScheme: const ColorScheme.light(tertiary: Color(0xff2a3c50)),
+            textTheme: const TextTheme(
+              labelMedium: TextStyle(color: Color(0xffe6f9ff), fontSize: 16),
+            ),
+          ),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           routerConfig: router,
@@ -38,26 +97,116 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'query');
+    final appBar = find.byType(AppBar);
+    final navBar = find.byType(NavigationBar);
+    final navBarElement = tester.element(navBar);
+    final searchLauncher = find.descendant(
+      of: appBar,
+      matching: find.text('Search'),
+    );
+    expect(tester.widget<NavigationBar>(navBar).selectedIndex, 0);
+    expect(
+      tester.getBottomLeft(searchLauncher).dy,
+      lessThan(
+        tester
+            .getTopLeft(find.byKey(const ValueKey(PackageCategory.latest)))
+            .dy,
+      ),
+    );
+    final trending = find.byKey(const ValueKey(PackageCategory.trending));
+    await tester.ensureVisible(trending);
+    await tester.pumpAndSettle();
+    await tester.tap(trending);
+    await tester.pumpAndSettle();
+    final list = find.byType(ListView);
+    await tester.drag(list, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    final homeScroll = tester.widget<ListView>(list).controller!;
+    final homeOffset = homeScroll.offset;
+    expect(homeOffset, greaterThan(0));
+    final launcherRect = tester.getRect(
+      find.descendant(
+        of: find.byType(PackageSearchBar),
+        matching: find.byType(TextButton),
+      ),
+    );
+    expect(launcherRect.width, 370);
+    expect(launcherRect.height, 56);
+    expect(tester.widget<Text>(searchLauncher).textAlign, TextAlign.center);
+    expect(tester.getCenter(searchLauncher).dx, launcherRect.center.dx);
+
+    final searchField = find.descendant(
+      of: appBar,
+      matching: find.byType(TextField),
+    );
+    await tester.tap(searchLauncher);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final fieldSizeDuringTransition = tester.getSize(searchField);
+    expect(fieldSizeDuringTransition.width, greaterThan(launcherRect.width));
+    expect(fieldSizeDuringTransition.width, lessThan(380));
+    expect(fieldSizeDuringTransition.height, launcherRect.height);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(navBar, findsNothing);
+    expect(searchField, findsOneWidget);
+    expect(tester.getSize(searchField), Size(380, launcherRect.height));
+    final input = tester.widget<TextField>(searchField);
+    expect(input.textAlign, TextAlign.start);
+    expect(input.controller!.text, isEmpty);
+    expect(find.text('Search'), findsNothing);
+    final paintedField = InputDecorator.containerOf(
+      tester.element(find.byType(EditableText)),
+    )!;
+    expect(paintedField.size.height, launcherRect.height);
+    expect(
+      tester.widget<AppBar>(appBar).backgroundColor,
+      Theme.of(tester.element(appBar)).scaffoldBackgroundColor,
+    );
+    expect(home.queries, ['', '']);
+    await tester.enterText(find.byType(TextField), 'q');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
+    expect(home.queries, ['', '']);
+    expect(find.text('Enter at least 2 characters to search.'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.enterText(find.byType(TextField), 'qu');
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(home.queries, ['', '']);
+    await tester.enterText(find.byType(TextField), 'query');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 499));
+    expect(home.queries, ['', '']);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
     await tester.pumpAndSettle();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
 
-    final list = find.byType(ListView);
+    final card = find.descendant(
+      of: find.byType(ListCard).first,
+      matching: find.byType(CustomContainer),
+    );
+    expect(tester.getRect(card).left, tester.getRect(searchField).left);
+    expect(tester.getRect(card).right, tester.getRect(searchField).right);
+
     await tester.binding.setSurfaceSize(const Size(1440, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpAndSettle();
-    final field = tester.getRect(find.byType(TextField));
-    expect(field.width, 840);
-    final card = find
-        .descendant(
-          of: find.byType(ListCard).first,
-          matching: find.byType(GestureDetector),
-        )
-        .first;
-    expect(tester.getRect(card).center.dx, field.center.dx);
+    final field = tester.getRect(searchField);
+    expect(field.size, Size(860, launcherRect.height));
+    expect(
+      tester.getTopLeft(find.text('Results')).dy,
+      greaterThan(field.bottom),
+    );
+    expect(
+      tester.widget<Text>(find.text('Results')).style?.color,
+      const Color(0xff2a3c50),
+    );
+    expect(tester.getRect(card).left, field.left);
+    expect(tester.getRect(card).right, field.right);
+    expect(tester.getRect(find.text('Results')).left, field.left);
     await tester.drag(list, const Offset(0, -600));
     await tester.pumpAndSettle();
     final controller = tester.widget<ListView>(list).controller!;
@@ -72,7 +221,12 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(details.names, [name]);
 
-    await tester.pageBack();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PackagePage),
+        matching: find.byType(BackButton),
+      ),
+    );
     await tester.pumpAndSettle();
     details.pending.single.complete(_metadata());
     await tester.pump();
@@ -85,11 +239,72 @@ void main() {
     expect(tester.widget<ListView>(list).controller, same(controller));
     expect(controller.offset, offset);
     expect(find.text(name), findsOneWidget);
-    expect(home.queries, ['', 'query']);
+    expect(home.queries, ['', '', 'query']);
+    expect(home.categories, [
+      PackageCategory.latest,
+      PackageCategory.trending,
+      null,
+    ]);
+    final clearSearch = find.byTooltip('Clear search');
+    expect(clearSearch, findsOneWidget);
+    await tester.tap(clearSearch);
+    await tester.pumpAndSettle();
+    expect(input.controller!.text, isEmpty);
+    expect(clearSearch, findsNothing);
+    expect(find.byType(ListCard), findsNothing);
+    expect(find.text('Results'), findsNothing);
+    expect(home.queries, hasLength(3));
+    await tester.tap(
+      find.descendant(of: searchField, matching: find.byTooltip('Back')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(tester.widget<ListView>(list).controller, same(homeScroll));
+    expect(homeScroll.offset, homeOffset);
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.byKey(const ValueKey(PackageCategory.trending)),
+          )
+          .selected,
+      isTrue,
+    );
+    await tester.tap(
+      find.descendant(of: navBar, matching: find.text('Settings')),
+    );
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/settings');
+    expect(tester.widget<NavigationBar>(navBar).selectedIndex, 1);
+    expect(tester.element(navBar), same(navBarElement));
+    expect(find.byType(BackButton), findsNothing);
+    expect(
+      tester.widget<AppBar>(appBar).backgroundColor,
+      Theme.of(tester.element(appBar)).scaffoldBackgroundColor,
+    );
+    await tester.tap(find.descendant(of: navBar, matching: find.text('Home')));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/');
+    expect(tester.widget<NavigationBar>(navBar).selectedIndex, 0);
+    await tester.tap(searchLauncher);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.byKey(const ValueKey(PackageCategory.trending)),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(homeScroll.offset, homeOffset);
+    expect(home.queries, hasLength(3));
     final logs = await logger.snapshot();
     expect(logs, contains('INFO  Navigation: launch -> home'));
-    expect(logs, contains('INFO  Navigation: home -> package'));
-    expect(logs, contains('INFO  Navigation: package -> home'));
+    expect(logs, contains('INFO  Navigation: home -> search'));
+    expect(logs, contains('INFO  Navigation: search -> package'));
+    expect(logs, contains('INFO  Navigation: package -> search'));
+    expect(logs, contains('INFO  Navigation: search -> home'));
     expect(logs, isNot(contains(name)));
   });
 
@@ -124,7 +339,9 @@ void main() {
       await tester.pump();
       details.pending.single.complete(_metadata());
       await tester.pumpAndSettle();
-      expect(find.text('Jan 01, 2025'), findsOneWidget);
+      expect(find.text('Updated on'), findsOneWidget);
+      expect(find.text('Jan 1, 2025'), findsOneWidget);
+      expect(find.text('Discontinued'), findsOneWidget);
       expect(find.text('v1.2.3-beta.12345+678910'), findsOneWidget);
       expect(details.names, ['example']);
       expect(find.text('^3.14.2'), findsOneWidget);
@@ -143,6 +360,76 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path, '/');
     },
   );
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      testWidgets(
+        'package release metadata fits $locale in ${mode.name} mode',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(320, 800));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          final now = DateTime.now().toUtc();
+          final listDate = now.subtract(const Duration(days: 120));
+          final detailDate = now.subtract(const Duration(days: 10));
+          final details = _PendingDetails();
+          final router = createAppRouter();
+          addTearDown(router.dispose);
+
+          await tester.pumpWidget(
+            MultiRepositoryProvider(
+              providers: [
+                RepositoryProvider<PackageRepository>.value(
+                  value: _Packages(publishedAt: listDate),
+                ),
+                RepositoryProvider<PackageDetailsRepository>.value(
+                  value: details,
+                ),
+              ],
+              child: MaterialApp.router(
+                locale: locale,
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                theme: ThemeData.light(),
+                darkTheme: ThemeData.dark(),
+                themeMode: mode,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(1.6)),
+                  child: child!,
+                ),
+                routerConfig: router,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final firstCard = find.byType(ListCard).first;
+          final loc = AppLocalizations.of(tester.element(firstCard))!;
+          final cardDate = find.descendant(
+            of: firstCard,
+            matching: find.text(loc.updatedOnDate(listDate)),
+          );
+          expect(cardDate, findsOneWidget);
+          expect(find.text(loc.moderateMaintenance), findsWidgets);
+          expect(find.byTooltip(loc.maintenanceBasedOnRelease), findsWidgets);
+          expect(tester.takeException(), isNull);
+
+          await tester.tap(find.text(' package 0'));
+          await tester.pump();
+          details.pending.single.complete(
+            _metadata(publishedAt: detailDate, isDiscontinued: false),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text(loc.updatedOn), findsOneWidget);
+          expect(find.text(loc.packageReleaseDate(detailDate)), findsOneWidget);
+          expect(find.text(loc.goodMaintenance), findsOneWidget);
+          expect(find.byTooltip(loc.maintenanceBasedOnRelease), findsOneWidget);
+          expect(find.text('v1.2.3-beta.12345+678910'), findsOneWidget);
+          expect(find.text('v1.2.3'), findsNothing);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
 }
 
 class _NavigationLogStore implements LogStore {
@@ -163,35 +450,43 @@ class _NavigationLogStore implements LogStore {
   Future<void> delete(String day) async => _contents.remove(day);
 }
 
-PackageDetails _metadata() => PackageDetails(
-  version: '1.2.3-beta.12345+678910',
-  description: 'A long package description for a narrow screen',
-  isDiscontinued: true,
-  pubDevLink: 'https://pub.dev/packages/example',
-  documentationLink: 'https://pub.dev/documentation/example/latest/',
-  publishedDate: '2025-01-01T12:00:00Z',
-  sdkVersion: '^3.14.2',
-  flutterVersion: '>=3.50.2',
-  platforms: ['windows', 'android', 'ios', 'web', 'macos', 'linux'],
-);
+PackageDetails _metadata({DateTime? publishedAt, bool isDiscontinued = true}) =>
+    PackageDetails(
+      version: '1.2.3-beta.12345+678910',
+      description: 'A long package description for a narrow screen',
+      isDiscontinued: isDiscontinued,
+      pubDevLink: 'https://pub.dev/packages/example',
+      documentationLink: 'https://pub.dev/documentation/example/latest/',
+      publishedAt: publishedAt ?? DateTime.utc(2025, 1, 1, 12),
+      sdkVersion: '^3.14.2',
+      flutterVersion: '>=3.50.2',
+      platforms: ['windows', 'android', 'ios', 'web', 'macos', 'linux'],
+    );
 
 class _Packages implements PackageRepository {
+  _Packages({this.publishedAt});
+
+  final DateTime? publishedAt;
   final queries = <String>[];
+  final categories = <PackageCategory?>[];
 
   @override
   Future<PackageListResult> fetchPackages({
     required String searchQuery,
+    PackageCategory? category = PackageCategory.latest,
     Uri? continuation,
     PackageRequestCancellation? cancellation,
     bool refreshMetadata = false,
   }) async {
     queries.add(searchQuery);
+    categories.add(category);
     return PackageListPage(
       packages: List.generate(
         30,
         (index) => PackageInfo(
           name: '$searchQuery package $index',
           latestVersion: '1.2.3',
+          publishedAt: publishedAt,
         ),
       ),
     );

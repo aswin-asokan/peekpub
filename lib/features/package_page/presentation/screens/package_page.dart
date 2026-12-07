@@ -32,7 +32,7 @@ class PackagePage extends StatelessWidget {
       ),
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: context.colorScheme.surface,
+          scrolledUnderElevation: 0,
           title: Text(context.loc.packagePageTitle),
         ),
         body: BlocBuilder<PackageDetailsCubit, PackageDetailsState>(
@@ -54,8 +54,8 @@ class PackagePage extends StatelessWidget {
               PackageDetailsLoaded(:final details) => PackageDetailsContent(
                 packageName: packageName,
                 packageVersion:
-                    packageVersion ??
                     details.version ??
+                    packageVersion ??
                     context.loc.notavailable,
                 packageDescription:
                     packageDescription ?? details.description ?? '',

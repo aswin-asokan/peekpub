@@ -2,10 +2,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/ui/font_styles.dart';
 
 final lightmode = ThemeData(
+  fontFamily: FontStyles.family,
   colorScheme: _colors,
-  scaffoldBackgroundColor: const Color(0xffffffff),
+  scaffoldBackgroundColor: _background,
+  appBarTheme: AppBarThemeData(
+    centerTitle: true,
+    backgroundColor: _background,
+    foregroundColor: _colors.tertiary,
+  ),
   textTheme: FontStyles.textTheme(_colors, dark: false),
 );
+
+const _background = Color(0xffffffff);
 
 const _colors = ColorScheme.light(
   primary: Color(0xff4886db),

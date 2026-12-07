@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/link_button.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
+import 'package:trelza_peekpub/shared/widgets/package_maintenance_badge.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
@@ -15,7 +17,7 @@ class TitleBlock extends StatelessWidget {
     required this.pubdevLink,
     required this.documentationLink,
     required this.githubLink,
-    this.isDiscontinued = false,
+    this.maintenance,
     this.launchLink = launchUrl,
   });
 
@@ -24,7 +26,7 @@ class TitleBlock extends StatelessWidget {
   final String pubdevLink;
   final String documentationLink;
   final String? githubLink;
-  final bool isDiscontinued;
+  final PackageMaintenance? maintenance;
   final Future<bool> Function(Uri) launchLink;
 
   Future<void> _openLink(
@@ -67,6 +69,7 @@ class TitleBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
+    final maintenance = this.maintenance;
     return CustomContainer(
       children: [
         Text(title, style: context.textTheme.bodyLarge),
@@ -81,13 +84,8 @@ class TitleBlock extends StatelessWidget {
               colors.primary,
               AppStyles.versionBadgeWidth,
             ),
-            if (isDiscontinued)
-              _label(
-                context,
-                context.loc.discontinued,
-                Colors.redAccent,
-                AppStyles.statusBadgeWidth,
-              ),
+            if (maintenance != null)
+              PackageMaintenanceBadge(status: maintenance),
           ],
         ),
         const SizedBox(height: AppStyles.itemGap),

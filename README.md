@@ -10,7 +10,7 @@ Trelza PeekPub is a clean and lightweight pub.dev tracker app built to help deve
 - Quick access to pub.dev, documentation, and GitHub links
 - Clearly shows if a package is discontinued
 - Multi-language support (English, Spanish, Hindi, Malayalam)
-- Light and dark theme support (follows system preferences)
+- Light and dark themes with a Dark mode switch in Settings (follows system preferences until you choose)
     
 ### 🧩 Future Plans
 - Mark packages as favorites and get notified on updates

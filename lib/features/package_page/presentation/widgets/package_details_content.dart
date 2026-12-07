@@ -1,10 +1,10 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/platforms.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/title_block.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/version_info.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
@@ -24,10 +24,11 @@ class PackageDetailsContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final release = DateTime.tryParse(details.publishedDate);
-    final date = release == null
-        ? details.publishedDate
-        : DateFormat('MMM dd, yyyy').format(release);
+    final now = DateTime.now();
+    final release = details.publishedAt;
+    final date = release == null || release.isAfter(now)
+        ? context.loc.notavailable
+        : context.loc.packageReleaseDate(release.toUtc());
     const platforms = [
       PlatformType.windows,
       PlatformType.android,
@@ -49,8 +50,13 @@ class PackageDetailsContent extends StatelessWidget {
             pubdevLink: details.pubDevLink,
             documentationLink: details.documentationLink,
             githubLink: details.githubLink,
-            isDiscontinued:
-                details.isDiscontinued ?? packageDescription == 'Discontinued',
+            maintenance: classifyPackageMaintenance(
+              publishedAt: release,
+              isDiscontinued:
+                  details.isDiscontinued ??
+                  packageDescription == 'Discontinued',
+              now: now,
+            ),
           ),
           CustomContainer(
             children: [

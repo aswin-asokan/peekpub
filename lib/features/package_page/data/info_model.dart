@@ -1,4 +1,5 @@
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
+import 'package:trelza_peekpub/shared/package_release.dart';
 
 PackageDetails parsePackageDetails(
   String packageName,
@@ -21,8 +22,11 @@ PackageDetails parsePackageDetails(
     githubLink: pubspec?['repository'] as String?,
     version: latest['version'] as String?,
     description: pubspec?['description'] as String?,
-    isDiscontinued: json['isDiscontinued'] as bool?,
-    publishedDate: latest['published'] as String? ?? '',
+    isDiscontinued: switch (json['isDiscontinued']) {
+      final bool value => value,
+      _ => null,
+    },
+    publishedAt: parsePackagePublication(latest['published']),
     sdkVersion: environment?['sdk'] as String?,
     flutterVersion: environment?['flutter'] as String?,
     platforms: platforms?.keys ?? const [],

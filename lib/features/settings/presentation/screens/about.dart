@@ -13,9 +13,9 @@ class About extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.loc.about, style: context.textTheme.titleLarge),
-        centerTitle: true,
+        title: Text(context.loc.about),
         backgroundColor: context.colorScheme.surface,
+        foregroundColor: context.colorScheme.onSurface,
       ),
       body: AppLayout(
         maxWidth: ResponsiveLayout.settingsWidth,

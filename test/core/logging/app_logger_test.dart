@@ -88,7 +88,9 @@ void main() {
       const package = 'private-package-name';
       final client = MockClient((request) async {
         if (request.url.path == '/api/search') {
-          return http.Response('private-response-body', 429);
+          return request.url.queryParameters.containsKey('q')
+              ? http.Response('private-response-body', 429)
+              : http.Response('{"packages":[]}', 200);
         }
         if (request.url.path == '/api/packages') {
           return http.Response('{"packages":[]}', 200);
@@ -117,9 +119,7 @@ void main() {
       );
       expect(
         logs,
-        matches(
-          r'INFO  Network success \[3\]: GET /api/packages \(200\) \d+ms',
-        ),
+        matches(r'INFO  Network success \[3\]: GET /api/search \(200\) \d+ms'),
       );
       for (final value in [
         'alice@example.test',
