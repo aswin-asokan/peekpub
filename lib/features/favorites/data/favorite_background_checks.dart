@@ -8,6 +8,7 @@ import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.da
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
+import 'package:trelza_peekpub/features/projects/data/project_checker.dart';
 import 'package:trelza_peekpub/features/settings/data/shared_preferences_locale_repository.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 import 'package:workmanager/workmanager.dart';
@@ -48,18 +49,28 @@ void favoriteUpdateDispatcher() {
     final logger = AppLogger(createLogStore());
     final notifications = FavoriteNotifications();
     try {
+      final pubDev = PubDevService(client, logger: logger);
+      Future<bool> summary(int count, {bool projects = false}) async {
+        final preferences = await SharedPreferences.getInstance();
+        final language = SharedPreferencesLocaleRepository(preferences).read();
+        return notifications.showSummary(
+          lookupAppLocalizations(Locale(language.code)),
+          count,
+          projects: projects,
+        );
+      }
+
+      final projects = ProjectChecker(
+        database,
+        pubDev.fetchProjectRelease,
+        logger,
+        sendSummary: (count) => summary(count, projects: true),
+      );
       final checker = FavoriteUpdateChecker(
         database: database,
-        readRelease: PubDevService(client, logger: logger).fetchStableRelease,
-        sendSummary: (count) async {
-          final preferences = await SharedPreferences.getInstance();
-          final language = SharedPreferencesLocaleRepository(preferences)
-              .read();
-          return notifications.showSummary(
-            lookupAppLocalizations(Locale(language.code)),
-            count,
-          );
-        },
+        readRelease: pubDev.fetchStableRelease,
+        sendSummary: summary,
+        checkProjects: projects.checkWithinClaim,
         logger: logger,
       );
       final result = await checker.check(background: true);

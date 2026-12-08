@@ -118,7 +118,7 @@ void main() {
             navigation.destinations.cast<NavigationDestination>().map(
               (destination) => destination.label,
             ),
-            [loc.home, loc.favorites, loc.settings],
+            [loc.home, loc.favorites, loc.projects, loc.settings],
           );
           await tester.tap(
             find.descendant(

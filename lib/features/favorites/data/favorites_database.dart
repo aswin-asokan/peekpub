@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
+import 'package:trelza_peekpub/features/projects/data/project_tables.dart';
 
 part 'favorites_database.g.dart';
 
@@ -24,6 +25,8 @@ class UpdateSettings extends Table {
   IntColumn get id => integer()();
   BoolColumn get notificationsEnabled =>
       boolean().withDefault(const Constant(false))();
+  BoolColumn get projectNotificationsEnabled =>
+      boolean().withDefault(const Constant(false))();
   IntColumn get leaseUntil => integer().withDefault(const Constant(0))();
   DateTimeColumn get throttledUntil => dateTime().nullable()();
 
@@ -31,7 +34,15 @@ class UpdateSettings extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Favorites, UpdateSettings])
+@DriftDatabase(
+  tables: [
+    Favorites,
+    UpdateSettings,
+    Projects,
+    ProjectPackages,
+    ProjectSdkFeeds,
+  ],
+)
 class FavoritesDatabase extends _$FavoritesDatabase {
   FavoritesDatabase(super.e);
 
@@ -61,7 +72,7 @@ class FavoritesDatabase extends _$FavoritesDatabase {
       );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -69,6 +80,19 @@ class FavoritesDatabase extends _$FavoritesDatabase {
       await migrator.createAll();
       await into(updateSettings)
           .insert(const UpdateSettingsCompanion(id: Value(1)));
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await transaction(() async {
+          await migrator.addColumn(
+            updateSettings,
+            updateSettings.projectNotificationsEnabled,
+          );
+          await migrator.createTable(projects);
+          await migrator.createTable(projectPackages);
+          await migrator.createTable(projectSdkFeeds);
+        });
+      }
     },
   );
 

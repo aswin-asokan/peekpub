@@ -14,6 +14,8 @@ import 'package:trelza_peekpub/features/package_page/presentation/screens/packag
 import 'package:trelza_peekpub/features/settings/presentation/screens/about.dart';
 import 'package:trelza_peekpub/features/settings/presentation/screens/lang_page.dart';
 import 'package:trelza_peekpub/features/settings/presentation/screens/settings.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_editor.dart';
+import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 
@@ -125,6 +127,24 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: '/projects',
+                name: 'projects',
+                builder: (context, state) => const ProjectsPage(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    name: 'project',
+                    builder: (context, state) => ProjectPage(
+                      id: int.tryParse(state.pathParameters['id'] ?? ''),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: '/settings',
                 name: 'settings',
                 builder: (context, state) => Settings(
@@ -149,6 +169,20 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/project-editor',
+        name: 'projectEditor',
+        redirect: (_, state) =>
+            state.extra is ProjectEditorInput ? null : '/projects',
+        builder: (context, state) =>
+            ProjectEditor(input: state.extra as ProjectEditorInput),
+      ),
+      GoRoute(
+        path: '/project-dependency-search',
+        name: 'projectDependencySearch',
+        builder: (context, state) =>
+            PackageSearch(onPackageSelected: (package) => context.pop(package)),
       ),
     ],
   );
@@ -295,6 +329,11 @@ class _AppNavigationBar extends StatelessWidget {
             color: foreground,
           ),
           label: context.loc.favorites,
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.folder_outlined, color: foreground),
+          selectedIcon: Icon(Icons.folder, color: foreground),
+          label: context.loc.projects,
         ),
         NavigationDestination(
           icon: HugeIcon(

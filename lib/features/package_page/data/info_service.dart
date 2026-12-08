@@ -16,6 +16,12 @@ typedef PackageReleaseResult = ({
   DateTime? retryAt,
 });
 
+typedef ProjectReleaseResult = ({
+  PackageReleaseResult release,
+  DateTime? publishedAt,
+  bool? discontinued,
+});
+
 class PubDevService implements PackageDetailsRepository {
   const PubDevService(this._client, {this._logger});
 
@@ -60,18 +66,17 @@ class PubDevService implements PackageDetailsRepository {
     }
   }
 
-  Future<PackageReleaseResult> fetchStableRelease(String packageName) async {
+  Future<PackageReleaseResult> fetchStableRelease(String packageName) async =>
+      (await fetchProjectRelease(packageName)).release;
+
+  Future<ProjectReleaseResult> fetchProjectRelease(String packageName) async {
     try {
       final response = await _getPackage(
         packageName,
         timeout: const Duration(seconds: 7),
       );
       if (response.statusCode == 404) {
-        return (
-          status: PackageReleaseStatus.missing,
-          version: null,
-          retryAt: null,
-        );
+        return _projectResult(PackageReleaseStatus.missing);
       }
       if (response.statusCode != 200) {
         final now = DateTime.now().toUtc();
@@ -80,32 +85,42 @@ class PubDevService implements PackageDetailsRepository {
             (response.statusCode == 429
                 ? now.add(const Duration(minutes: 15))
                 : null);
-        return (
-          status: PackageReleaseStatus.retry,
-          version: null,
-          retryAt: retryAt,
-        );
+        return _projectResult(PackageReleaseStatus.retry, retryAt: retryAt);
       }
 
       final json = jsonDecode(response.body);
       if (json is! Map<String, dynamic>) throw const FormatException();
-      return (
-        status: PackageReleaseStatus.found,
-        version: parseLatestStableRelease(json),
-        retryAt: null,
+      final version = parseLatestStableRelease(json);
+      return _projectResult(
+        PackageReleaseStatus.found,
+        version: version,
+        publishedAt: stableReleasePublication(json, version),
+        discontinued: switch (json['isDiscontinued']) {
+          null => false,
+          final bool value => value,
+          _ => null,
+        },
       );
     } on FormatException {
-      return (
-        status: PackageReleaseStatus.malformed,
-        version: null,
-        retryAt: null,
-      );
+      return _projectResult(PackageReleaseStatus.malformed);
     } on http.ClientException {
-      return (status: PackageReleaseStatus.retry, version: null, retryAt: null);
+      return _projectResult(PackageReleaseStatus.retry);
     } on TimeoutException {
-      return (status: PackageReleaseStatus.retry, version: null, retryAt: null);
+      return _projectResult(PackageReleaseStatus.retry);
     }
   }
+
+  ProjectReleaseResult _projectResult(
+    PackageReleaseStatus status, {
+    String? version,
+    DateTime? retryAt,
+    DateTime? publishedAt,
+    bool? discontinued,
+  }) => (
+    release: (status: status, version: version, retryAt: retryAt),
+    publishedAt: publishedAt,
+    discontinued: discontinued,
+  );
 
   Future<http.Response> _getPackage(String packageName, {Duration? timeout}) {
     final url = Uri(

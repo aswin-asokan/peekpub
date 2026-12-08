@@ -18,6 +18,7 @@ final class FavoriteUpdateChecker {
     required this._database,
     required this._readRelease,
     this._sendSummary,
+    this.checkProjects,
     required this._logger,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
@@ -29,12 +30,19 @@ final class FavoriteUpdateChecker {
   final FavoritesDatabase _database;
   final ReadStableRelease _readRelease;
   final SendFavoriteSummary? _sendSummary;
+  final Future<void> Function(
+    int claim, {
+    required DateTime deadline,
+    bool force,
+  })?
+  checkProjects;
   final AppLogger _logger;
   final DateTime Function() _now;
 
   Future<FavoriteCheckOutcome> check({
     bool force = false,
     bool background = false,
+    bool projectsOnly = false,
   }) async {
     try {
       final started = _now().toUtc();
@@ -46,6 +54,29 @@ final class FavoriteUpdateChecker {
       try {
         final throttle = await _database.throttledUntil();
         if (throttle != null && throttle.isAfter(started)) {
+          return FavoriteCheckOutcome.partial;
+        }
+        if (projectsOnly || !force) {
+          try {
+            await checkProjects?.call(
+              claim,
+              deadline: projectsOnly
+                  ? latestStart
+                  : started.add(Duration(seconds: background ? 7 : 12)),
+              force: projectsOnly && force,
+            );
+          } catch (_) {
+            _logger.record(
+              LogEvent.projectCheck,
+              LogOutcome.failed,
+              failure: LogFailure.unexpected,
+            );
+            if (projectsOnly) return FavoriteCheckOutcome.failed;
+          }
+        }
+        if (projectsOnly) return FavoriteCheckOutcome.complete;
+        final afterProjects = await _database.throttledUntil();
+        if (afterProjects != null && afterProjects.isAfter(_now())) {
           return FavoriteCheckOutcome.partial;
         }
         final due = await _database.dueFavorites(started, force: force);

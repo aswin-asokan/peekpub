@@ -30,7 +30,13 @@ enum LogEvent {
   favoriteNotifications('Favorite notifications'),
   favoriteSchedule('Schedule favorite checks'),
   dataImport('Import app data'),
-  dataExport('Export app data');
+  dataExport('Export app data'),
+  projectImport('Read project manifests'),
+  projectSave('Save projects'),
+  projectRemove('Remove project'),
+  projectCheck('Check project releases'),
+  projectSdkCheck('Check SDK releases'),
+  projectNotifications('Project notifications');
 
   const LogEvent(this.label);
   final String label;
@@ -41,6 +47,10 @@ enum LogRoute {
   search,
   package,
   favorites,
+  projects,
+  project,
+  projectEditor,
+  projectDependencySearch,
   settings,
   language,
   about,

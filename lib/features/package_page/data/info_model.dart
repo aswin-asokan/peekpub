@@ -69,3 +69,22 @@ String? _stableVersion(Map<dynamic, dynamic> entry) {
   final version = parsePubVersion(value);
   return version != null && !version.isPreRelease ? value : null;
 }
+
+DateTime? stableReleasePublication(Map<String, dynamic> json, String? version) {
+  if (version == null) return null;
+  final latest = json['latest'];
+  if (latest is Map && latest['version'] == version) {
+    final date = parsePackagePublication(latest['published']);
+    if (date != null) return date;
+  }
+  final versions = json['versions'];
+  if (versions is List) {
+    for (final entry in versions.whereType<Map>()) {
+      if (entry['version'] == version && entry['retracted'] != true) {
+        final date = parsePackagePublication(entry['published']);
+        if (date != null) return date;
+      }
+    }
+  }
+  return null;
+}

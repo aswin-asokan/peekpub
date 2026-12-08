@@ -387,7 +387,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/settings');
-    expect(tester.widget<NavigationBar>(navBar).selectedIndex, 2);
+    expect(tester.widget<NavigationBar>(navBar).selectedIndex, 3);
     expect(tester.element(navBar), same(navBarElement));
     expect(find.byType(BackButton), findsNothing);
     expect(

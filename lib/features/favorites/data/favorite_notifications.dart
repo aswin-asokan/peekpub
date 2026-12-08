@@ -11,12 +11,20 @@ final class FavoriteNotifications {
   static const _summaryId = 401;
   static const _channelId = 'favorite_package_updates';
   static const _payload = 'favorites';
+  static const _projectPayload = 'projects';
+  static const _projectChannelId = 'project_package_updates';
+  static const _projectSummaryId = 402;
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _initializing;
   VoidCallback? _onOpen;
+  VoidCallback? _onOpenProjects;
 
-  Future<void> initialize({VoidCallback? onOpen}) async {
+  Future<void> initialize({
+    VoidCallback? onOpen,
+    VoidCallback? onOpenProjects,
+  }) async {
     if (onOpen != null) _onOpen = onOpen;
+    if (onOpenProjects != null) _onOpenProjects = onOpenProjects;
     final initializing = _initializing ??= _initialize();
     try {
       await initializing;
@@ -38,15 +46,17 @@ final class FavoriteNotifications {
       ),
       onDidReceiveNotificationResponse: (response) {
         if (response.payload == _payload) _onOpen?.call();
+        if (response.payload == _projectPayload) _onOpenProjects?.call();
       },
     );
     if (success != true) throw StateError('Unable to initialize notifications');
   }
 
-  Future<bool> launchedFromSummary() async {
+  Future<bool> launchedFromSummary({bool projects = false}) async {
     final launch = await _plugin.getNotificationAppLaunchDetails();
     return launch?.didNotificationLaunchApp == true &&
-        launch?.notificationResponse?.payload == _payload;
+        launch?.notificationResponse?.payload ==
+            (projects ? _projectPayload : _payload);
   }
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
@@ -70,12 +80,12 @@ final class FavoriteNotifications {
     };
   }
 
-  Future<bool> _permissionGranted() async {
+  Future<bool> _permissionGranted(String channelId) async {
     if (defaultTargetPlatform == TargetPlatform.android) {
       if (await _android?.areNotificationsEnabled() != true) return false;
       final channels = await _android?.getNotificationChannels();
       final channel = channels
-          ?.where((channel) => channel.id == _channelId)
+          ?.where((channel) => channel.id == channelId)
           .firstOrNull;
       return channel?.importance != Importance.none;
     }
@@ -84,22 +94,33 @@ final class FavoriteNotifications {
         permissions?.isAlertEnabled == true;
   }
 
-  Future<bool> showSummary(AppLocalizations loc, int count) async {
+  Future<bool> showSummary(
+    AppLocalizations loc,
+    int count, {
+    bool projects = false,
+  }) async {
+    final channelId = projects ? _projectChannelId : _channelId;
+    final title = projects
+        ? loc.projectNotificationTitle
+        : loc.favoriteNotificationTitle;
+    final body = projects
+        ? loc.projectNotificationBody(count)
+        : loc.favoriteNotificationBody(count);
     await initialize();
-    if (!await _permissionGranted()) return false;
+    if (!await _permissionGranted(channelId)) return false;
     await _plugin.show(
-      id: _summaryId,
-      title: loc.favoriteNotificationTitle,
-      body: loc.favoriteNotificationBody(count),
+      id: projects ? _projectSummaryId : _summaryId,
+      title: title,
+      body: body,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          _channelId,
-          loc.favoriteNotificationTitle,
+          channelId,
+          title,
           importance: Importance.defaultImportance,
         ),
         iOS: const DarwinNotificationDetails(),
       ),
-      payload: _payload,
+      payload: projects ? _projectPayload : _payload,
     );
     return true;
   }

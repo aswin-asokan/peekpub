@@ -156,8 +156,8 @@
       }
     }
   },
-  "importData": "Import data",
-  "exportData": "Export data",
+  "importData": "Import Favorites",
+  "exportData": "Export Favorites",
   "dataExported": "Data exported.",
   "dataDownloadStarted": "Data download started.",
   "dataExportFailed": "Could not export data.",
@@ -170,6 +170,61 @@
         "type": "int"
       },
       "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "projects": "Projects",
+  "projectNew": "New project",
+  "projectPubspec": "Pubspec",
+  "projectManual": "Manual",
+  "projectEmpty": "Create a project to track its dependencies.",
+  "projectEdit": "Edit project",
+  "projectName": "Project name",
+  "projectMember": "Member package",
+  "projectMemberVersion": "Package version",
+  "projectDartVersion": "Current Dart version",
+  "projectFlutterVersion": "Current Flutter version",
+  "projectDartRequirement": "Dart requirement",
+  "projectFlutterRequirement": "Flutter requirement",
+  "projectAddDependency": "Add dependency",
+  "projectDependencies": "Dependencies",
+  "projectDevDependencies": "Dev dependencies",
+  "projectConstraint": "Declared constraint",
+  "projectCurrent": "Manually entered version",
+  "projectUnknown": "Current version unknown",
+  "projectLatest": "Latest stable",
+  "projectFits": "Within declared constraint",
+  "projectOutside": "Outside declared constraint",
+  "projectNewer": "Newer version published",
+  "projectReleaseDate": "Last stable release",
+  "projectDiscontinued": "Discontinued",
+  "projectUnavailable": "Check unavailable",
+  "projectStale": "Previously checked data",
+  "projectWaiting": "Waiting for first check",
+  "projectSave": "Save",
+  "projectCancel": "Cancel",
+  "projectDiscard": "Discard draft",
+  "projectRemove": "Remove project",
+  "projectRemoveDependency": "Remove dependency",
+  "projectReimport": "Re-import pubspecs",
+  "projectReimportReview": "Review replaced declarations and removed members before saving.",
+  "projectRefresh": "Check for updates",
+  "projectInvalid": "Enter a project name and valid versions and requirements.",
+  "projectImportFailed": "Could not read the selected pubspecs.",
+  "projectStorageFailed": "Could not save or load projects.",
+  "projectAddTo": "Add to projects",
+  "projectAlreadyAdded": "Already tracked",
+  "projectNotificationSetting": "Project notifications",
+  "projectNotificationTitle": "Project package changes",
+  "projectNotificationBody": "{count} tracked packages have release or maintenance changes.",
+  "projectSourceHosted": "Private or custom registry",
+  "projectSourcePath": "Local path",
+  "projectSourceWorkspace": "Workspace member",
+  "projectSourceOverride": "Overridden dependency",
+  "@projectNotificationBody": {
+    "placeholders": {
+      "count": {
         "type": "int"
       }
     }

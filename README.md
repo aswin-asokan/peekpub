@@ -11,7 +11,9 @@ Trelza PeekPub is a clean and lightweight pub.dev tracker app built to help deve
 - Clearly shows if a package is discontinued
 - Save packages offline in Favorites and see when a newer stable version is available
 - Enable optional update notifications on Android and iOS, where background checks run when the device allows
-- Transfer saved packages between devices with **Import data** and **Export data** in Settings
+- Organize dependencies in Projects by importing one or more `pubspec.yaml` files or entering project details manually
+- Check package releases, maintenance signals, and Flutter and Dart SDK versions from a project, with optional project package notifications on Android and iOS
+- Transfer saved packages between devices with **Import Favorites** and **Export Favorites** in Settings
 - Multi-language support (English, Spanish, Hindi, Malayalam)
 - Light and dark themes with a Dark mode switch in Settings (follows system preferences until you choose)
     

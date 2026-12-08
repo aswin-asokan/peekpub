@@ -8,6 +8,8 @@ import 'package:trelza_peekpub/features/settings/presentation/widgets/app_data_o
 import 'package:trelza_peekpub/features/settings/presentation/widgets/favorite_notifications_option.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_options.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_toggle.dart';
+import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_notifications_option.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:share_plus/share_plus.dart';
@@ -97,6 +99,9 @@ class Settings extends StatelessWidget {
                     spacing: AppStyles.settingsGroupGap,
                     children: [
                       AppDataOptions(transfer: transfer, favorites: favorites),
+                      if (notifications != null &&
+                          context.read<ProjectsRepository?>() != null)
+                        const ProjectNotificationsOption(),
                       if (notifications != null)
                         const FavoriteNotificationsOption(),
                     ],

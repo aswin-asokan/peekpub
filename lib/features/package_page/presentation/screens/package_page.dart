@@ -8,6 +8,7 @@ import 'package:trelza_peekpub/features/package_page/domain/package_details_repo
 import 'package:trelza_peekpub/features/package_page/presentation/cubit/package_details_cubit.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/cubit/package_details_state.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/package_details_content.dart';
+import 'package:trelza_peekpub/features/projects/presentation/add_to_projects_button.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
@@ -38,6 +39,7 @@ class PackagePage extends StatelessWidget {
           scrolledUnderElevation: 0,
           title: Text(context.loc.packagePageTitle),
           actions: [
+            AddToProjectsButton(package: packageName),
             Builder(
               builder: (context) {
                 final favorites = context.watch<FavoritesCubit?>();

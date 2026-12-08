@@ -17,6 +17,10 @@ import 'package:trelza_peekpub/features/home/data/package_service.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
+import 'package:trelza_peekpub/features/projects/data/project_checker.dart';
+import 'package:trelza_peekpub/features/projects/data/project_sdk_service.dart';
+import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
+import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
 import 'package:trelza_peekpub/features/settings/data/app_data_transfer.dart';
 import 'package:trelza_peekpub/features/settings/domain/locale_repository.dart';
 import 'package:trelza_peekpub/features/settings/presentation/cubit/locale_cubit.dart';
@@ -47,23 +51,39 @@ class _PeekPubAppState extends State<PeekPubApp> {
       ? FavoriteNotifications()
       : null;
   late final _packageDetails = PubDevService(_client, logger: widget.logger);
-  late final _favorites = FavoritesCubit(
+  late final _projectRepository = ProjectsRepository(_database, widget.logger);
+  late final _sdk = ProjectSdkService(_database, _client, widget.logger);
+  late final _projects = ProjectChecker(
     _database,
-    FavoriteUpdateChecker(
-      database: _database,
-      readRelease: _packageDetails.fetchStableRelease,
-      sendSummary: _notifications == null
-          ? null
-          : (count) {
-              final loc = lookupAppLocalizations(
-                Locale(widget.locales.read().code),
-              );
-              return _notifications.showSummary(loc, count);
-            },
-      logger: widget.logger,
-    ),
+    _packageDetails.fetchProjectRelease,
     widget.logger,
+    sendSummary: _notifications == null
+        ? null
+        : (count) => _summary(count, projects: true),
   );
+  late final _checker = FavoriteUpdateChecker(
+    database: _database,
+    readRelease: _packageDetails.fetchStableRelease,
+    sendSummary: _notifications == null ? null : _summary,
+    checkProjects: _projects.checkWithinClaim,
+    logger: widget.logger,
+  );
+  late final _favorites = FavoritesCubit(_database, _checker, widget.logger);
+
+  Future<bool> _summary(int count, {bool projects = false}) =>
+      _notifications!.showSummary(
+        lookupAppLocalizations(Locale(widget.locales.read().code)),
+        count,
+        projects: projects,
+      );
+
+  Future<void> _refreshProjects({required bool force}) async {
+    await Future.wait([
+      _sdk.refresh(force: force),
+      _checker.check(force: force, projectsOnly: true),
+    ]);
+  }
+
   late final AppLifecycleListener _lifecycle;
   Timer? _foregroundChecks;
   bool _scheduling = false;
@@ -130,8 +150,18 @@ class _PeekPubAppState extends State<PeekPubApp> {
     }
 
     try {
-      await notifications.initialize(onOpen: openFavorites);
+      void openProjects() {
+        if (mounted) _router.goNamed('projects');
+      }
+
+      await notifications.initialize(
+        onOpen: openFavorites,
+        onOpenProjects: openProjects,
+      );
       if (await notifications.launchedFromSummary()) openFavorites();
+      if (await notifications.launchedFromSummary(projects: true)) {
+        openProjects();
+      }
     } catch (_) {
       widget.logger.record(
         LogEvent.favoriteNotifications,
@@ -157,6 +187,10 @@ class _PeekPubAppState extends State<PeekPubApp> {
       providers: [
         RepositoryProvider<AppLogger>.value(value: widget.logger),
         RepositoryProvider<http.Client>.value(value: _client),
+        RepositoryProvider<ProjectsRepository>.value(value: _projectRepository),
+        RepositoryProvider<RefreshProjectMetadata>.value(
+          value: _refreshProjects,
+        ),
         RepositoryProvider<AppDataTransfer>(
           create: (_) => AppDataTransfer(_database, widget.logger),
         ),

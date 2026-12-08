@@ -50,6 +50,7 @@ dependencies:
   drift: ^2.33.0
   drift_flutter: ^0.3.1
   pub_semver: ^2.2.1
+  yaml: ^3.1.4
   workmanager: ^0.10.10
   flutter_local_notifications: ^22.0.0
 
