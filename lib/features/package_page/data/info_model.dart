@@ -38,3 +38,34 @@ String _packageUrl(List<String> pathSegments) => Uri(
   host: 'pub.dev',
   pathSegments: pathSegments,
 ).toString();
+
+String? parseLatestStableRelease(Map<String, dynamic> json) {
+  final latest = json['latest'];
+  if (latest is! Map ||
+      latest['version'] is! String ||
+      parsePubVersion(latest['version'] as String) == null) {
+    throw const FormatException('Missing package release metadata');
+  }
+
+  var best = _stableVersion(latest);
+  final versions = json['versions'];
+  if (versions is! List) {
+    if (best != null) return best;
+    throw const FormatException('Missing package version history');
+  }
+  for (final entry in versions) {
+    if (entry is! Map) continue;
+    final version = _stableVersion(entry);
+    if (version != null && (best == null || isNewerPubVersion(version, best))) {
+      best = version;
+    }
+  }
+  return best;
+}
+
+String? _stableVersion(Map<dynamic, dynamic> entry) {
+  final value = entry['version'];
+  if (value is! String || entry['retracted'] == true) return null;
+  final version = parsePubVersion(value);
+  return version != null && !version.isPreRelease ? value : null;
+}

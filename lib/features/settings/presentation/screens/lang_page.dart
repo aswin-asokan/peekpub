@@ -5,7 +5,6 @@ import 'package:trelza_peekpub/features/settings/presentation/cubit/locale_cubit
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
-import 'package:trelza_peekpub/shared/ui/responsive_layout.dart';
 
 class LangPage extends StatelessWidget {
   const LangPage({super.key});
@@ -20,10 +19,8 @@ class LangPage extends StatelessWidget {
         foregroundColor: context.colorScheme.onSurface,
       ),
       body: AppLayout(
-        maxWidth: ResponsiveLayout.settingsWidth,
-        compactGutter: AppStyles.pageInset,
         child: ListView(
-          padding: const EdgeInsets.symmetric(vertical: AppStyles.pageInset),
+          padding: const EdgeInsets.symmetric(vertical: AppStyles.itemGap),
           children: [
             Text(context.loc.chooseLang, style: context.textTheme.titleSmall),
             const SizedBox(height: AppStyles.languageGap),
@@ -58,8 +55,6 @@ class LangPage extends StatelessWidget {
               top: false,
               minimum: const EdgeInsets.symmetric(vertical: AppStyles.smallGap),
               child: AppLayout(
-                maxWidth: ResponsiveLayout.settingsWidth,
-                compactGutter: AppStyles.pageInset,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,

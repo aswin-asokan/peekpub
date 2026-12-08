@@ -102,5 +102,76 @@
     "categoryTrending": "Trending",
     "categoryTopFlutter": "Top Flutter packages",
     "categoryTopDart": "Top Dart packages",
-    "categoryEmpty": "No packages found in this category."
+    "categoryEmpty": "No packages found in this category.",
+  "favorites": "Favorites",
+  "favoritesEmpty": "Save a package from its details page to find it here.",
+  "favoriteAdd": "Add {package} to favorites",
+  "@favoriteAdd": {
+    "placeholders": {
+      "package": {
+        "type": "String"
+      }
+    }
+  },
+  "favoriteRemove": "Remove {package} from favorites",
+  "@favoriteRemove": {
+    "placeholders": {
+      "package": {
+        "type": "String"
+      }
+    }
+  },
+  "favoriteSavedVersion": "Saved version: {version}",
+  "@favoriteSavedVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "favoriteLatestVersion": "Latest stable version: {version}",
+  "@favoriteLatestVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "favoriteUpdateAvailable": "Update available",
+  "favoriteStorageFailed": "Could not access favorites.",
+  "favoriteCheck": "Check for updates",
+  "favoriteCheckComplete": "Update check complete.",
+  "favoriteCheckPartial": "Some packages could not be checked. Try again later.",
+  "favoriteCheckBusy": "An update check is already running.",
+  "favoriteCheckFailed": "Could not check for updates.",
+  "favoriteNotificationSetting": "Favorite update notifications",
+  "favoriteNotificationDenied": "Allow notifications in your device settings to receive update alerts.",
+  "favoriteNotificationFailed": "Could not change update notifications.",
+  "favoriteNotificationTitle": "Favorite package updates",
+  "favoriteNotificationBody": "{count, plural, =1{One favorite package has a new version.} other{{count} favorite packages have new versions.}}",
+  "@favoriteNotificationBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importData": "Import data",
+  "exportData": "Export data",
+  "dataExported": "Data exported.",
+  "dataDownloadStarted": "Data download started.",
+  "dataExportFailed": "Could not export data.",
+  "dataImportFailed": "Could not import data.",
+  "dataInvalid": "This file is too large or is not a supported PeekPub backup.",
+  "dataImported": "Favorites imported. Added: {added}. Already saved: {skipped}.",
+  "@dataImported": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,18 +8,130 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/core/logging/log_store.dart';
+import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
+import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
+import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
 import 'package:trelza_peekpub/features/home/domain/package_category.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/list_card.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/package_search_bar.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
+import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 
 void main() {
+  testWidgets(
+    'Favorites uses the loaded version and restores its tab after details',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(340, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final database = FavoritesDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final logger = AppLogger(_NavigationLogStore());
+      var releaseChecks = 0;
+      final favorites = FavoritesCubit(
+        database,
+        FavoriteUpdateChecker(
+          database: database,
+          readRelease: (_) async {
+            releaseChecks++;
+            return (
+              status: PackageReleaseStatus.found,
+              version: '2.1.0',
+              retryAt: null,
+            );
+          },
+          logger: logger,
+        ),
+        logger,
+      );
+      addTearDown(favorites.close);
+      await favorites.reload();
+
+      final details = _PendingDetails();
+      final router = createAppRouter(
+        initialLocation: '/packages/sample_package',
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<PackageRepository>.value(value: _Packages()),
+            RepositoryProvider<PackageDetailsRepository>.value(value: details),
+          ],
+          child: BlocProvider.value(
+            value: favorites,
+            child: MaterialApp.router(
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              routerConfig: router,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(1.6)),
+                child: child!,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      const name = 'sample_package';
+      final entry = PackageDetails(
+        pubDevLink: 'https://pub.dev/packages/sample_package',
+        documentationLink:
+            'https://pub.dev/documentation/sample_package/latest/',
+        version: '2.0.0',
+        platforms: [],
+      );
+      details.pending.single.complete(entry);
+      await tester.pumpAndSettle();
+      final detailsCard = tester.getRect(find.byType(CustomContainer).first);
+      final addHeart = find.widgetWithIcon(IconButton, Icons.favorite_border);
+      expect(
+        tester.widget<IconButton>(addHeart).color,
+        Theme.of(tester.element(addHeart)).colorScheme.error,
+      );
+      await tester.tap(find.byTooltip('Add $name to favorites'));
+      await tester.pumpAndSettle();
+      expect(favorites.state.packages?.single.savedVersion, '2.0.0');
+
+      router.goNamed('favorites');
+      await tester.pumpAndSettle();
+      expect(find.text('Saved version: 2.0.0'), findsOneWidget);
+      final favoriteCard = tester.getRect(find.byType(CustomContainer).first);
+      expect(favoriteCard.left, detailsCard.left);
+      expect(favoriteCard.width, detailsCard.width);
+      expect(find.byIcon(Icons.refresh), findsNothing);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 360));
+      await tester.pumpAndSettle();
+      expect(releaseChecks, 1);
+      expect(find.text('Latest stable version: 2.1.0'), findsOneWidget);
+      await tester.tap(find.text(name));
+      await tester.pump();
+      expect(details.names, [name, name]);
+      details.pending.last.complete(entry);
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/favorites');
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+      );
+      await tester.tap(find.byTooltip('Remove $name from favorites'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Save a package from its details page to find it here.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('Android Back confirms before closing from a root tab', (
     tester,
   ) async {
@@ -274,7 +387,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/settings');
-    expect(tester.widget<NavigationBar>(navBar).selectedIndex, 1);
+    expect(tester.widget<NavigationBar>(navBar).selectedIndex, 2);
     expect(tester.element(navBar), same(navBarElement));
     expect(find.byType(BackButton), findsNothing);
     expect(

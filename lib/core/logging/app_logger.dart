@@ -22,13 +22,30 @@ enum LogEvent {
   themeSave('Save theme'),
   externalLink('Open external link'),
   share('Share'),
-  export('Export logs');
+  export('Export logs'),
+  favoritesLoad('Load favorites'),
+  favoriteSave('Save favorite'),
+  favoriteRemove('Remove favorite'),
+  favoriteCheck('Check favorite releases'),
+  favoriteNotifications('Favorite notifications'),
+  favoriteSchedule('Schedule favorite checks'),
+  dataImport('Import app data'),
+  dataExport('Export app data');
 
   const LogEvent(this.label);
   final String label;
 }
 
-enum LogRoute { home, search, package, settings, language, about, unknown }
+enum LogRoute {
+  home,
+  search,
+  package,
+  favorites,
+  settings,
+  language,
+  about,
+  unknown,
+}
 
 enum PubDevEndpoint {
   packages('/api/packages'),
@@ -70,6 +87,8 @@ class AppLogger {
   Future<void> _pending = Future.value();
   String? _activeDay;
   int _requestId = 0;
+
+  Future<void> flush() => _pending;
 
   void record(
     LogEvent event,

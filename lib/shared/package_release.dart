@@ -1,3 +1,5 @@
+import 'package:pub_semver/pub_semver.dart';
+
 enum PackageMaintenance { good, moderate, low, discontinued }
 
 final _publicationTimestamp = RegExp(
@@ -33,4 +35,19 @@ PackageMaintenance? classifyPackageMaintenance({
     <= 365 => PackageMaintenance.moderate,
     _ => PackageMaintenance.low,
   };
+}
+
+Version? parsePubVersion(String? value) {
+  if (value == null || value.length > 256) return null;
+  try {
+    return Version.parse(value);
+  } on FormatException {
+    return null;
+  }
+}
+
+bool isNewerPubVersion(String? candidate, String baseline) {
+  final newer = parsePubVersion(candidate);
+  final older = parsePubVersion(baseline);
+  return newer != null && older != null && newer > older;
 }

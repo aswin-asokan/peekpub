@@ -9,11 +9,13 @@ Trelza PeekPub is a clean and lightweight pub.dev tracker app built to help deve
 - View key package details: version, release date, SDK/Flutter compatibility, platforms
 - Quick access to pub.dev, documentation, and GitHub links
 - Clearly shows if a package is discontinued
+- Save packages offline in Favorites and see when a newer stable version is available
+- Enable optional update notifications on Android and iOS, where background checks run when the device allows
+- Transfer saved packages between devices with **Import data** and **Export data** in Settings
 - Multi-language support (English, Spanish, Hindi, Malayalam)
 - Light and dark themes with a Dark mode switch in Settings (follows system preferences until you choose)
     
 ### 🧩 Future Plans
-- Mark packages as favorites and get notified on updates
 - In-app chatbot support for suggestions and help
 
 ### 📎 Releases
@@ -31,6 +33,8 @@ flutter run
 ```
 
 The platform projects target Android API 24 or later, iOS 15 or later, and macOS 12 or later.
+
+When hosting the web build, serve `sqlite3.wasm` as `application/wasm` alongside `drift_worker.js`. When upgrading Drift, replace both web assets with the files from the matching Drift release. [Drift web setup](https://drift.simonbinder.eu/platforms/web/)
 
 ### 📷 Screenshots
 

@@ -8,14 +8,12 @@ class AppLayout extends StatelessWidget {
   const AppLayout({
     super.key,
     required this.child,
-    this.maxWidth = ResponsiveLayout.readingWidth,
-    this.compactGutter = 0,
+    this.compactGutter,
     this.childGutter = 0,
   });
 
   final Widget child;
-  final double maxWidth;
-  final double compactGutter;
+  final double? compactGutter;
   final double childGutter;
 
   @override
@@ -25,12 +23,12 @@ class AppLayout extends StatelessWidget {
         final wide = ResponsiveLayout.isWide(constraints.maxWidth);
         final gutter = wide
             ? ResponsiveLayout.wideGutter - childGutter
-            : compactGutter;
+            : compactGutter ?? math.max(0.0, AppStyles.itemGap - childGutter);
         final width = math.max(
           0.0,
           math.min(
             constraints.maxWidth - 2 * gutter,
-            maxWidth + 2 * childGutter,
+            ResponsiveLayout.readingWidth + 2 * childGutter,
           ),
         );
         return Align(

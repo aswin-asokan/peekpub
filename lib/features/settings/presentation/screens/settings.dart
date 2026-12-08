@@ -1,7 +1,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.dart';
+import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
+import 'package:trelza_peekpub/features/settings/data/app_data_transfer.dart';
+import 'package:trelza_peekpub/features/settings/presentation/widgets/app_data_options.dart';
+import 'package:trelza_peekpub/features/settings/presentation/widgets/favorite_notifications_option.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_options.dart';
+import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_toggle.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,7 +18,6 @@ import 'package:trelza_peekpub/features/settings/presentation/settings_links.dar
 import 'package:trelza_peekpub/features/settings/presentation/widgets/export_logs_option.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
-import 'package:trelza_peekpub/shared/ui/responsive_layout.dart';
 
 class Settings extends StatelessWidget {
   const Settings({super.key, required this.onLanguage, required this.onAbout});
@@ -23,6 +28,9 @@ class Settings extends StatelessWidget {
   Widget build(BuildContext context) {
     final logger = context.read<AppLogger?>();
     final theme = context.watch<ThemeCubit?>();
+    final favorites = context.read<FavoritesCubit?>();
+    final transfer = context.read<AppDataTransfer?>();
+    final notifications = context.read<FavoriteNotifications?>();
     return Scaffold(
       appBar: AppBar(
         title: Text(context.loc.settings),
@@ -32,12 +40,10 @@ class Settings extends StatelessWidget {
         scrolledUnderElevation: 0,
       ),
       body: AppLayout(
-        maxWidth: ResponsiveLayout.settingsWidth,
-        compactGutter: AppStyles.pageInset,
         child: SingleChildScrollView(
           physics: BouncingScrollPhysics(),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppStyles.pageInset),
+            padding: const EdgeInsets.symmetric(vertical: AppStyles.itemGap),
             child: Column(
               spacing: AppStyles.sectionGap,
               children: [
@@ -86,6 +92,15 @@ class Settings extends StatelessWidget {
                       ExportLogsOption(exporter: LogExporter(logger)),
                   ],
                 ),
+                if (favorites != null && transfer != null)
+                  CustomContainer(
+                    spacing: AppStyles.settingsGroupGap,
+                    children: [
+                      AppDataOptions(transfer: transfer, favorites: favorites),
+                      if (notifications != null)
+                        const FavoriteNotificationsOption(),
+                    ],
+                  ),
                 CustomContainer(
                   spacing: AppStyles.settingsGroupGap,
                   children: [
@@ -140,10 +155,6 @@ class _DarkModeOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colorScheme;
-    final inactiveAccent = colors.brightness == Brightness.light
-        ? colors.onTertiary
-        : colors.onSecondary;
     final enabled = switch (theme.state.mode) {
       ThemeMode.system =>
         MediaQuery.platformBrightnessOf(context) == Brightness.dark,
@@ -151,40 +162,13 @@ class _DarkModeOption extends StatelessWidget {
       ThemeMode.dark => true,
     };
 
-    return MergeSemantics(
-      child: SettingsOptions(
-        icon: HugeIcons.strokeRoundedMoon02,
-        title: context.loc.darkMode,
-        onTap: theme.state.saving
-            ? null
-            : () => _setDarkMode(context, !enabled),
-        trailing: SizedBox(
-          height: AppStyles.settingsIconSize,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Switch(
-              value: enabled,
-              onChanged: theme.state.saving
-                  ? null
-                  : (value) => _setDarkMode(context, value),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: EdgeInsets.zero,
-              inactiveThumbColor: inactiveAccent,
-              inactiveTrackColor: Color.alphaBlend(
-                inactiveAccent.withValues(alpha: 0.14),
-                colors.secondary,
-              ),
-              trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.selected) ||
-                    states.contains(WidgetState.disabled)) {
-                  return null;
-                }
-                return inactiveAccent;
-              }),
-            ),
-          ),
-        ),
-      ),
+    return SettingsToggle(
+      icon: HugeIcons.strokeRoundedMoon02,
+      title: context.loc.darkMode,
+      value: enabled,
+      onChanged: theme.state.saving
+          ? null
+          : (value) => _setDarkMode(context, value),
     );
   }
 }

@@ -1,10 +1,20 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/package_page/data/info_model.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
+
+enum PackageReleaseStatus { found, missing, retry, malformed }
+
+typedef PackageReleaseResult = ({
+  PackageReleaseStatus status,
+  String? version,
+  DateTime? retryAt,
+});
 
 class PubDevService implements PackageDetailsRepository {
   const PubDevService(this._client, {this._logger});
@@ -15,16 +25,8 @@ class PubDevService implements PackageDetailsRepository {
   @override
   Future<PackageDetails?> fetchPackageInfo(String packageName) async {
     _logger?.record(LogEvent.packageDetails, LogOutcome.started);
-    final url = Uri(
-      scheme: 'https',
-      host: 'pub.dev',
-      pathSegments: ['api', 'packages', packageName],
-    );
-
     try {
-      Future<http.Response> send() => _client.get(url);
-      final response =
-          await (_logger?.trackGet(PubDevEndpoint.package, send) ?? send());
+      final response = await _getPackage(packageName);
       if (response.statusCode != 200) {
         _logger?.record(
           LogEvent.packageDetails,
@@ -56,5 +58,96 @@ class PubDevService implements PackageDetailsRepository {
       );
       return null;
     }
+  }
+
+  Future<PackageReleaseResult> fetchStableRelease(String packageName) async {
+    try {
+      final response = await _getPackage(
+        packageName,
+        timeout: const Duration(seconds: 7),
+      );
+      if (response.statusCode == 404) {
+        return (
+          status: PackageReleaseStatus.missing,
+          version: null,
+          retryAt: null,
+        );
+      }
+      if (response.statusCode != 200) {
+        final now = DateTime.now().toUtc();
+        final retryAt =
+            _retryAt(response.headers['retry-after'], now) ??
+            (response.statusCode == 429
+                ? now.add(const Duration(minutes: 15))
+                : null);
+        return (
+          status: PackageReleaseStatus.retry,
+          version: null,
+          retryAt: retryAt,
+        );
+      }
+
+      final json = jsonDecode(response.body);
+      if (json is! Map<String, dynamic>) throw const FormatException();
+      return (
+        status: PackageReleaseStatus.found,
+        version: parseLatestStableRelease(json),
+        retryAt: null,
+      );
+    } on FormatException {
+      return (
+        status: PackageReleaseStatus.malformed,
+        version: null,
+        retryAt: null,
+      );
+    } on http.ClientException {
+      return (status: PackageReleaseStatus.retry, version: null, retryAt: null);
+    } on TimeoutException {
+      return (status: PackageReleaseStatus.retry, version: null, retryAt: null);
+    }
+  }
+
+  Future<http.Response> _getPackage(String packageName, {Duration? timeout}) {
+    final url = Uri(
+      scheme: 'https',
+      host: 'pub.dev',
+      pathSegments: ['api', 'packages', packageName],
+    );
+
+    Future<http.Response> send() async {
+      if (timeout == null) return _client.get(url);
+      final abort = Completer<void>();
+      final request = http.AbortableRequest(
+        'GET',
+        url,
+        abortTrigger: abort.future,
+      );
+      final response = _client.send(request).then(http.Response.fromStream);
+      return response.timeout(
+        timeout,
+        onTimeout: () {
+          abort.complete();
+          throw TimeoutException('Package release request timed out', timeout);
+        },
+      );
+    }
+
+    return _logger?.trackGet(PubDevEndpoint.package, send) ?? send();
+  }
+}
+
+DateTime? _retryAt(String? header, DateTime now) {
+  if (header == null) return null;
+  final seconds = int.tryParse(header);
+  if (seconds != null && seconds >= 0 && seconds <= 2147483647) {
+    return now.add(Duration(seconds: seconds));
+  }
+  try {
+    return DateFormat(
+      "EEE, dd MMM yyyy HH:mm:ss 'GMT'",
+      'en',
+    ).parseStrict(header, true);
+  } on FormatException {
+    return null;
   }
 }

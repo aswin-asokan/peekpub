@@ -1,15 +1,18 @@
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
+import 'package:trelza_peekpub/features/favorites/presentation/favorite_button.dart';
+import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/cubit/package_details_cubit.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/cubit/package_details_state.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/package_details_content.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
-import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class PackagePage extends StatelessWidget {
   const PackagePage({
@@ -34,12 +37,39 @@ class PackagePage extends StatelessWidget {
         appBar: AppBar(
           scrolledUnderElevation: 0,
           title: Text(context.loc.packagePageTitle),
+          actions: [
+            Builder(
+              builder: (context) {
+                final favorites = context.watch<FavoritesCubit?>();
+                final packages = favorites?.state.packages;
+                if (favorites == null || packages == null) {
+                  return const SizedBox.shrink();
+                }
+                final state = context.watch<PackageDetailsCubit>().state;
+                final version = state is PackageDetailsLoaded
+                    ? state.details.version
+                    : null;
+                final saved = packages
+                    .where((entry) => entry.name == packageName)
+                    .firstOrNull;
+                final canAdd =
+                    version != null &&
+                    parsePubVersion(version) != null &&
+                    SavedPackage.isValidName(packageName);
+                return FavoriteButton(
+                  name: packageName,
+                  favoriteId: saved?.id,
+                  onRemove: favorites.remove,
+                  onAdd: canAdd
+                      ? () => favorites.add(packageName, version)
+                      : null,
+                );
+              },
+            ),
+          ],
         ),
         body: BlocBuilder<PackageDetailsCubit, PackageDetailsState>(
           builder: (context, state) => AppLayout(
-            compactGutter: state is PackageDetailsLoaded
-                ? AppStyles.pageInset
-                : 0,
             child: switch (state) {
               PackageDetailsLoading() => const Loading(),
               PackageDetailsFailed() => Center(

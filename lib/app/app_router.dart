@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/features/favorites/presentation/favorites_page.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/presentation/screens/home.dart';
 import 'package:trelza_peekpub/features/home/presentation/screens/package_search.dart';
@@ -15,7 +16,6 @@ import 'package:trelza_peekpub/features/settings/presentation/screens/lang_page.
 import 'package:trelza_peekpub/features/settings/presentation/screens/settings.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
-import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
   final rootNavigator = GlobalKey<NavigatorState>();
@@ -25,7 +25,6 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
     errorBuilder: (context, state) => Scaffold(
       appBar: AppBar(title: Text(context.loc.routeNotFound)),
       body: AppLayout(
-        compactGutter: AppStyles.pageInset,
         child: Center(
           child: TextButton(
             onPressed: () => context.goNamed('home'),
@@ -106,6 +105,20 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
                     },
                   ),
                 ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/favorites',
+                name: 'favorites',
+                builder: (context, state) => FavoritesPage(
+                  onPackageSelected: (name) => context.pushNamed(
+                    'package',
+                    pathParameters: {'packageName': name},
+                  ),
+                ),
               ),
             ],
           ),
@@ -275,6 +288,13 @@ class _AppNavigationBar extends StatelessWidget {
             color: foreground,
           ),
           label: context.loc.home,
+        ),
+        NavigationDestination(
+          icon: HugeIcon(
+            icon: HugeIcons.strokeRoundedFavourite,
+            color: foreground,
+          ),
+          label: context.loc.favorites,
         ),
         NavigationDestination(
           icon: HugeIcon(

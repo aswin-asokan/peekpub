@@ -10,7 +10,6 @@ abstract final class AppStyles {
   static const rowGap = 15.0;
   static const feedbackInset = 16.0;
   static const sectionGap = 20.0;
-  static const pageInset = 24.0;
   static const settingsGroupGap = 25.0;
   static const cardPadding = EdgeInsets.symmetric(vertical: 15, horizontal: 20);
 

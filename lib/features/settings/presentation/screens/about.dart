@@ -5,7 +5,6 @@ import 'package:flutter_svg/svg.dart';
 import 'package:trelza_peekpub/features/settings/presentation/settings_links.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
-import 'package:trelza_peekpub/shared/ui/responsive_layout.dart';
 
 class About extends StatelessWidget {
   const About({super.key});
@@ -18,12 +17,10 @@ class About extends StatelessWidget {
         foregroundColor: context.colorScheme.onSurface,
       ),
       body: AppLayout(
-        maxWidth: ResponsiveLayout.settingsWidth,
-        compactGutter: AppStyles.pageInset,
         child: SingleChildScrollView(
           physics: BouncingScrollPhysics(),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppStyles.pageInset),
+            padding: const EdgeInsets.symmetric(vertical: AppStyles.itemGap),
             child: Column(
               spacing: AppStyles.sectionGap,
               children: [

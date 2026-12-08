@@ -40,7 +40,7 @@ class PackageDetailsContent extends StatelessWidget {
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(vertical: AppStyles.pageInset),
+      padding: const EdgeInsets.symmetric(vertical: AppStyles.itemGap),
       child: Column(
         spacing: AppStyles.sectionGap,
         children: [

@@ -64,4 +64,58 @@ void main() {
 
     expect(await PubDevService(client).fetchPackageInfo('missing'), isNull);
   });
+
+  test('stable release checks ignore prereleases and retractions', () async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/packages/example');
+      return http.Response(
+        jsonEncode({
+          'latest': {'version': '3.0.0-beta.1'},
+          'versions': [
+            {'version': '3.0.0-beta.1'},
+            {'version': '2.0.0', 'retracted': true},
+            {'version': '1.5.0+10'},
+            {'version': '1.5.0+2'},
+            {'version': 'invalid'},
+          ],
+        }),
+        200,
+      );
+    });
+    addTearDown(client.close);
+
+    final release = await PubDevService(client).fetchStableRelease('example');
+    expect(release.status, PackageReleaseStatus.found);
+    expect(release.version, '1.5.0+10');
+  });
+
+  test(
+    'release checks distinguish throttling, missing and invalid responses',
+    () async {
+      final client = MockClient(
+        (request) async => switch (request.url.pathSegments.last) {
+          'missing' => http.Response('', 404),
+          'throttled' => http.Response(
+            '',
+            429,
+            headers: {'Retry-After': '120'},
+          ),
+          _ => http.Response('{"latest":{"version":"invalid"}}', 200),
+        },
+      );
+      addTearDown(client.close);
+      final service = PubDevService(client);
+      expect(
+        (await service.fetchStableRelease('missing')).status,
+        PackageReleaseStatus.missing,
+      );
+      expect(
+        (await service.fetchStableRelease('invalid')).status,
+        PackageReleaseStatus.malformed,
+      );
+      final throttled = await service.fetchStableRelease('throttled');
+      expect(throttled.status, PackageReleaseStatus.retry);
+      expect(throttled.retryAt, isNotNull);
+    },
+  );
 }
