@@ -66,10 +66,8 @@ ProjectDraft parsePubspecs(List<(String, String)> manifests) {
   }
 
   final workspaceNames = {
-    if (records.where((entry) => entry.$2['workspace'] is List).length == 1)
-      for (final (name, data) in records)
-        if (data['resolution'] == 'workspace' || data['workspace'] is List)
-          name,
+    for (final (name, data) in records)
+      if (data['resolution'] == 'workspace' || data['workspace'] is List) name,
   };
   final workspaceOverrides = <String>{};
   for (final (name, data) in records) {

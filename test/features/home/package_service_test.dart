@@ -132,6 +132,57 @@ void main() {
     },
   );
 
+  testWidgets('stalled Home metadata releases slots for Search', (
+    tester,
+  ) async {
+    final stalled = <String>[];
+    final aborted = <String>[];
+    final client = MockClient.streaming((request, _) async {
+      final url = request.url;
+      final String body;
+      if (url.path == '/api/search') {
+        final names = url.queryParameters.containsKey('q')
+            ? ['search_result']
+            : ['stalled_one', 'stalled_two', 'stalled_three', 'home_result'];
+        body = jsonEncode({
+          'packages': [
+            for (final name in names) {'package': name},
+          ],
+        });
+      } else {
+        final name = url.pathSegments.last;
+        if (name.startsWith('stalled_')) {
+          stalled.add(name);
+          final response = StreamController<List<int>>();
+          unawaited(
+            (request as http.AbortableRequest).abortTrigger!.then((_) {
+              aborted.add(name);
+              return response.close();
+            }),
+          );
+          return http.StreamedResponse(response.stream, 200);
+        }
+        body = jsonEncode(_package(name));
+      }
+      return http.StreamedResponse(Stream.value(utf8.encode(body)), 200);
+    });
+    addTearDown(client.close);
+    final service = PackageService(client);
+    final home = service.fetchPackages(searchQuery: '');
+    await tester.pump();
+    expect(stalled, hasLength(3));
+    final search = service.fetchPackages(searchQuery: 'result');
+    await tester.pump();
+    expect(aborted, isEmpty);
+    await tester.pump(const Duration(seconds: 10));
+    expect(aborted, unorderedEquals(stalled));
+    expect((await home as PackageListPage).packages.single.name, 'home_result');
+    expect(
+      (await search as PackageListPage).packages.single.name,
+      'search_result',
+    );
+  });
+
   test('normalizes whitespace and keeps category predicate last', () async {
     final client = MockClient((request) async {
       expect(

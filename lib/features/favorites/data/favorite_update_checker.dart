@@ -30,7 +30,7 @@ final class FavoriteUpdateChecker {
   final FavoritesDatabase _database;
   final ReadStableRelease _readRelease;
   final SendFavoriteSummary? _sendSummary;
-  final Future<void> Function(
+  final Future<bool> Function(
     int claim, {
     required DateTime deadline,
     bool force,
@@ -58,13 +58,18 @@ final class FavoriteUpdateChecker {
         }
         if (projectsOnly || !force) {
           try {
-            await checkProjects?.call(
+            final complete = await checkProjects?.call(
               claim,
               deadline: projectsOnly
                   ? latestStart
                   : started.add(Duration(seconds: background ? 7 : 12)),
               force: projectsOnly && force,
             );
+            if (projectsOnly) {
+              return complete == true
+                  ? FavoriteCheckOutcome.complete
+                  : FavoriteCheckOutcome.partial;
+            }
           } catch (_) {
             _logger.record(
               LogEvent.projectCheck,
@@ -74,7 +79,6 @@ final class FavoriteUpdateChecker {
             if (projectsOnly) return FavoriteCheckOutcome.failed;
           }
         }
-        if (projectsOnly) return FavoriteCheckOutcome.complete;
         final afterProjects = await _database.throttledUntil();
         if (afterProjects != null && afterProjects.isAfter(_now())) {
           return FavoriteCheckOutcome.partial;

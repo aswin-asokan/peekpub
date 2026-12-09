@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pub_semver/pub_semver.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/projects/data/project_sdk_service.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
@@ -17,7 +18,9 @@ import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
 
-typedef RefreshProjectMetadata = Future<void> Function({required bool force});
+typedef RefreshProjectMetadata = Future<FavoriteCheckOutcome> Function({
+  required bool force,
+});
 
 enum _Creation { pubspec, manual }
 
@@ -155,7 +158,16 @@ class _ProjectPageState extends State<ProjectPage> {
   }
 
   Future<void> _refresh({bool force = true}) => _run(() async {
-    await context.read<RefreshProjectMetadata>()(force: force);
+    final outcome = await context.read<RefreshProjectMetadata>()(force: force);
+    if (!mounted || !force) return;
+    final loc = context.loc;
+    final message = switch (outcome) {
+      FavoriteCheckOutcome.complete => null,
+      FavoriteCheckOutcome.partial => loc.favoriteCheckPartial,
+      FavoriteCheckOutcome.busy => loc.favoriteCheckBusy,
+      FavoriteCheckOutcome.failed => loc.favoriteCheckFailed,
+    };
+    if (message != null) _message(context, message);
   });
 
   Future<void> _edit(SavedProject project, {bool reimport = false}) =>

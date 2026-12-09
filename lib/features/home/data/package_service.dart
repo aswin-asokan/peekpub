@@ -15,6 +15,7 @@ class PackageService implements PackageRepository {
   static const _metadataConcurrency = 3;
   static const _metadataCacheSize = 200;
   static const _metadataLifetime = Duration(minutes: 5);
+  static const _requestTimeout = Duration(seconds: 10);
 
   final http.Client _client;
   final AppLogger? _logger;
@@ -171,13 +172,28 @@ class PackageService implements PackageRepository {
     if (cancellation?.isCancelled ?? false) {
       throw http.RequestAbortedException(url);
     }
+    final timeoutAbort = Completer<void>();
     final request = http.AbortableRequest(
       'GET',
       url,
-      abortTrigger: cancellation?.whenCancelled,
+      abortTrigger: Future.any([
+        timeoutAbort.future,
+        if (cancellation != null) cancellation.whenCancelled,
+      ]),
     )..followRedirects = false;
-    Future<http.Response> send() async =>
-        http.Response.fromStream(await _client.send(request));
+    Future<http.Response> send() => _client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(
+          _requestTimeout,
+          onTimeout: () {
+            timeoutAbort.complete();
+            throw TimeoutException(
+              'Package request timed out',
+              _requestTimeout,
+            );
+          },
+        );
     return _logger?.trackGet(endpoint, send) ?? send();
   }
 

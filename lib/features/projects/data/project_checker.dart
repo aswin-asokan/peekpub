@@ -12,7 +12,7 @@ class ProjectChecker {
   final AppLogger _logger;
   final Future<bool> Function(int)? sendSummary;
 
-  Future<void> checkWithinClaim(
+  Future<bool> checkWithinClaim(
     int claim, {
     required DateTime deadline,
     bool force = false,
@@ -114,7 +114,7 @@ class ProjectChecker {
       );
     }
     final send = sendSummary;
-    if (send == null) return;
+    if (send == null) return !partial;
     try {
       await _database.transaction(() async {
         final settings = await _active(claim).getSingleOrNull();
@@ -137,6 +137,7 @@ class ProjectChecker {
         failure: LogFailure.unavailable,
       );
     }
+    return !partial;
   }
 
   SimpleSelectStatement<$UpdateSettingsTable, UpdateSettingsData> _active(

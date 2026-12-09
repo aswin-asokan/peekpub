@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/home/domain/package_category.dart';
@@ -22,6 +23,38 @@ import 'package:trelza_peekpub/l10n/app_localizations.dart';
 import '../favorites/fake_log_store.dart';
 
 void main() {
+  for (final (outcome, message) in [
+    (FavoriteCheckOutcome.busy, 'An update check is already running.'),
+    (
+      FavoriteCheckOutcome.partial,
+      'Some packages could not be checked. Try again later.',
+    ),
+  ]) {
+    testWidgets('manual project refresh reports ${outcome.name}', (
+      tester,
+    ) async {
+      final requests = <bool>[];
+      final repository = await _launch(
+        tester,
+        openProject: true,
+        refresh: ({required force}) async {
+          requests.add(force);
+          return outcome;
+        },
+      );
+      expect(find.text(message), findsNothing);
+      final refresh = find.byTooltip('Check for updates');
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(requests, [false, true]);
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+      expect(requests, [false, true, true]);
+      await _finish(tester, repository);
+    });
+  }
+
   testWidgets('manual project persists only after Save', (tester) async {
     final repository = await _launch(tester);
     await tester.tap(find.byTooltip('New project'));
@@ -132,13 +165,20 @@ Finder _field(String label) => find.widgetWithText(TextFormField, label);
 Future<ProjectsRepository> _launch(
   WidgetTester tester, {
   bool openPackage = false,
+  bool openProject = false,
+  RefreshProjectMetadata? refresh,
 }) async {
   final database = FavoritesDatabase(NativeDatabase.memory());
   final logger = AppLogger(FakeLogStore());
   final repository = ProjectsRepository(database, logger);
-  final router = createAppRouter(
-    initialLocation: openPackage ? '/packages/sample_package' : '/projects',
-  );
+  var location = openPackage ? '/packages/sample_package' : '/projects';
+  if (openProject) {
+    final id = await tester.runAsync(
+      () => repository.save(ProjectDraft(name: 'Refresh project')),
+    );
+    location = '/projects/$id';
+  }
+  final router = createAppRouter(initialLocation: location);
   if (openPackage) {
     await tester.runAsync(() async {
       await repository.save(ProjectDraft(name: 'First'));
@@ -153,7 +193,9 @@ Future<ProjectsRepository> _launch(
         RepositoryProvider<PackageRepository>.value(value: _Packages()),
         RepositoryProvider<PackageDetailsRepository>.value(value: _Details()),
         RepositoryProvider<RefreshProjectMetadata>.value(
-          value: ({required force}) async {},
+          value:
+              refresh ??
+              ({required force}) async => FavoriteCheckOutcome.complete,
         ),
       ],
       child: MaterialApp.router(

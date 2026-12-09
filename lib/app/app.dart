@@ -77,11 +77,12 @@ class _PeekPubAppState extends State<PeekPubApp> {
         projects: projects,
       );
 
-  Future<void> _refreshProjects({required bool force}) async {
-    await Future.wait([
+  Future<FavoriteCheckOutcome> _refreshProjects({required bool force}) async {
+    final (_, outcome) = await (
       _sdk.refresh(force: force),
       _checker.check(force: force, projectsOnly: true),
-    ]);
+    ).wait;
+    return outcome;
   }
 
   late final AppLifecycleListener _lifecycle;

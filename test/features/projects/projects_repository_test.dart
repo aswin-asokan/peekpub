@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
 import 'package:trelza_peekpub/features/projects/data/project_checker.dart';
@@ -179,6 +180,92 @@ resolution: workspace
             .dependencies,
         isEmpty,
       );
+    },
+  );
+
+  test('a rootless workspace queues only public dependencies', () async {
+    final draft = parsePubspecs(const [
+      (
+        'client',
+        '''
+name: client
+resolution: workspace
+environment:
+  sdk: ^3.6.0
+dependencies:
+  internal_sibling: ^1.0.0
+  internal_override: any
+  http: ^1.0.0
+''',
+      ),
+      (
+        'sibling',
+        '''
+name: internal_sibling
+version: 1.0.0
+resolution: workspace
+environment:
+  sdk: ^3.6.0
+dependency_overrides:
+  internal_override:
+    path: ../internal_override
+''',
+      ),
+    ])..name = 'Partial workspace';
+    expect(draft.members.first.dependencies.map((entry) => entry.source), [
+      DependencySource.workspace,
+      DependencySource.overridden,
+      DependencySource.pub,
+    ]);
+    await repository.save(draft);
+    final queued = await database.select(database.projectPackages).get();
+    expect(queued.map((entry) => entry.name), ['http']);
+  });
+
+  test(
+    'forced project checks report a busy lease and server backoff',
+    () async {
+      await repository.save(
+        ProjectDraft(
+          name: 'Refresh project',
+          members: [
+            ProjectMember(dependencies: [ProjectDependency(name: 'http')]),
+          ],
+        ),
+      );
+      final now = DateTime.now();
+      final requests = <String>[];
+      final retryAt = now.add(const Duration(minutes: 15));
+      final projects = ProjectChecker(database, (name) async {
+        requests.add(name);
+        return (
+          release: (
+            status: PackageReleaseStatus.retry,
+            version: null,
+            retryAt: retryAt,
+          ),
+          discontinued: null,
+          publishedAt: null,
+        );
+      }, logger);
+      final checker = FavoriteUpdateChecker(
+        database: database,
+        readRelease: (_) async =>
+            throw StateError('Expected a project-only check'),
+        checkProjects: projects.checkWithinClaim,
+        logger: logger,
+      );
+      Future<FavoriteCheckOutcome> refresh() =>
+          checker.check(force: true, projectsOnly: true);
+
+      final claim = await database.claimCheck(now, const Duration(minutes: 1));
+      expect(await refresh(), FavoriteCheckOutcome.busy);
+      expect(requests, isEmpty);
+      await database.releaseCheck(claim!);
+      expect(await refresh(), FavoriteCheckOutcome.partial);
+      expect(requests, ['http']);
+      expect(await refresh(), FavoriteCheckOutcome.partial);
+      expect(requests, ['http']);
     },
   );
 
