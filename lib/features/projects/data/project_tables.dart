@@ -17,6 +17,7 @@ class ProjectPackages extends Table {
   BoolColumn get checked => boolean().withDefault(const Constant(false))();
   BoolColumn get pending => boolean().withDefault(const Constant(false))();
   BoolColumn get unavailable => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get lastCheckedAt => dateTime().nullable()();
   DateTimeColumn get nextCheckAt => dateTime().nullable()();
 }
 

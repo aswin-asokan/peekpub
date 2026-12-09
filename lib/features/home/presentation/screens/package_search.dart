@@ -4,11 +4,12 @@ import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/home/presentation/bloc/package_list_bloc.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/package_list_body.dart';
-import 'package:trelza_peekpub/features/home/presentation/widgets/package_search_bar.dart';
-import 'package:trelza_peekpub/features/home/presentation/widgets/package_search_style.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/search_toolbar_style.dart';
+import 'package:trelza_peekpub/shared/widgets/search_app_bar.dart';
+import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
 class PackageSearch extends StatefulWidget {
   const PackageSearch({super.key, required this.onPackageSelected});
@@ -36,15 +37,10 @@ class _PackageSearchState extends State<PackageSearch> {
       create: (context) =>
           PackageListBloc.search(context.read<PackageRepository>()),
       child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          automaticallyImplyLeading: false,
-          toolbarHeight: AppStyles.searchToolbarHeight,
-          titleSpacing: 0,
-          title: Builder(
-            builder: (context) => PackageSearchBar.field(
+        appBar: SearchAppBar(
+          context: context,
+          search: Builder(
+            builder: (context) => ToolbarSearchField.route(
               controller: _searchController,
               onChanged: (query) => context.read<PackageListBloc>().add(
                 PackageQueryChanged(query),
@@ -83,7 +79,7 @@ class _PackageSearchState extends State<PackageSearch> {
                           child: Text(
                             context.loc.searchResults,
                             style: context.textTheme.labelMedium?.copyWith(
-                              color: PackageSearchStyle.foreground(context),
+                              color: SearchToolbarStyle.foreground(context),
                             ),
                           ),
                         ),

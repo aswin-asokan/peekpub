@@ -5,6 +5,7 @@ import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
+import 'package:trelza_peekpub/shared/package_release.dart';
 
 typedef FavoritesState = ({
   List<Favorite>? packages,
@@ -55,7 +56,11 @@ final class FavoritesCubit extends Cubit<FavoritesState> {
     }
   }
 
-  Future<bool> add(String name, String version) => _change(
+  Future<bool> add(
+    String name,
+    String version, {
+    StableReleaseSnapshot? stableRelease,
+  }) => _change(
     LogEvent.favoriteSave,
     () => database.addFavorite(
       SavedPackage(
@@ -63,11 +68,17 @@ final class FavoritesCubit extends Cubit<FavoritesState> {
         version: version,
         savedAt: DateTime.now().toUtc(),
       ),
+      stableRelease: stableRelease,
     ),
   );
 
   Future<bool> remove(int id) =>
       _change(LogEvent.favoriteRemove, () => database.removeFavorite(id));
+
+  Future<bool> markUpdated(Favorite favorite) => _change(
+    LogEvent.favoriteMarkUpdated,
+    () => database.markFavoriteUpdated(favorite),
+  );
 
   Future<bool> setNotificationsEnabled(bool enabled) async {
     final saved = await _change(

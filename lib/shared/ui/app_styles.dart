@@ -29,6 +29,9 @@ abstract final class AppStyles {
   static const versionBadgeWidth = 80.0;
 
   static const mutedFeedbackColor = Colors.grey;
+  static const positiveSurface = Color(0xffdff3e4);
+  static const positiveText = Color(0xff23553b);
+
   static BoxDecoration cardDecoration(Color color) => BoxDecoration(
     color: color,
     borderRadius: const BorderRadius.all(Radius.circular(cardRadius)),

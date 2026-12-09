@@ -53,13 +53,13 @@
     "@updatedOnDate": {
         "description": "Latest pub.dev publication date shown on a package card",
         "placeholders": {
-            "date": {"type": "DateTime", "format": "yMMMd"}
+            "date": {"type": "DateTime", "format": "d/M/yy", "isCustomDateFormat": "true"}
         }
     },
     "@packageReleaseDate": {
         "description": "Latest pub.dev publication date shown in package details",
         "placeholders": {
-            "date": {"type": "DateTime", "format": "yMMMd"}
+            "date": {"type": "DateTime", "format": "d/M/yy", "isCustomDateFormat": "true"}
         }
     },
     "about":"About App",
@@ -121,7 +121,23 @@
       }
     }
   },
-  "favoriteSavedVersion": "Saved version: {version}",
+  "favoriteSearch": "Search favorites",
+  "favoriteFilterAll": "All ({count})",
+  "@favoriteFilterAll": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "packageUpToDate": "Up to date",
+  "updatesAvailable": "Updates available",
+  "favoriteNoMatches": "No favorites match your search or filter.",
+  "lastChecked": "Last checked: {date}",
+  "@lastChecked": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "favoriteSavedVersion": "Saved: {version}",
   "@favoriteSavedVersion": {
     "placeholders": {
       "version": {
@@ -129,7 +145,7 @@
       }
     }
   },
-  "favoriteLatestVersion": "Latest stable version: {version}",
+  "favoriteLatestVersion": "Latest: {version}",
   "@favoriteLatestVersion": {
     "placeholders": {
       "version": {
@@ -137,7 +153,9 @@
       }
     }
   },
-  "favoriteUpdateAvailable": "Update available",
+  "packageUpdateAvailable": "Update available",
+  "markPackageUpdated": "Mark as updated",
+  "markPackageUpdatedFailed": "Could not save the updated version.",
   "favoriteStorageFailed": "Could not access favorites.",
   "favoriteCheck": "Check for updates",
   "favoriteCheckComplete": "Update check complete.",
@@ -176,6 +194,20 @@
   },
   "projects": "Projects",
   "projectNew": "New project",
+  "projectAdd": "Add Project",
+  "projectSearch": "Search projects",
+  "projectNoMatches": "No projects match your search.",
+  "projectCreationTitle": "Import project",
+  "projectPubspecDescription": "Upload a pubspec.yaml file",
+  "projectManualDescription": "Add project details manually",
+  "projectPackageCount": "{count, plural, =1{1 package} other{{count} packages}}",
+  "@projectPackageCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectAllUpToDate": "All up to date",
+  "projectToday": "Today",
   "projectPubspec": "Pubspec",
   "projectManual": "Manual",
   "projectEmpty": "Create a project to track its dependencies.",
@@ -183,38 +215,47 @@
   "projectName": "Project name",
   "projectMember": "Member package",
   "projectMemberVersion": "Package version",
-  "projectDartVersion": "Current Dart version",
-  "projectFlutterVersion": "Current Flutter version",
-  "projectDartRequirement": "Dart requirement",
-  "projectFlutterRequirement": "Flutter requirement",
+  "projectDartVersion": "Dart version",
+  "projectFlutterVersion": "Flutter version",
   "projectAddDependency": "Add dependency",
   "projectDependencies": "Dependencies",
   "projectDevDependencies": "Dev dependencies",
-  "projectConstraint": "Declared constraint",
-  "projectCurrent": "Manually entered version",
-  "projectUnknown": "Current version unknown",
-  "projectLatest": "Latest stable",
-  "projectFits": "Within declared constraint",
-  "projectOutside": "Outside declared constraint",
-  "projectNewer": "Newer version published",
-  "projectReleaseDate": "Last stable release",
-  "projectDiscontinued": "Discontinued",
+  "projectDevDependency": "Dev dependency",
+  "projectUnknown": "Version not set",
+  "projectLatest": "Latest",
+  "projectConstraint": "Constraint",
+  "projectReleaseDate": "Latest release",
+  "projectDiscontinuedPackages": "{count, plural, =1{1 discontinued package} other{{count} discontinued packages}}",
+  "@projectDiscontinuedPackages": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "projectLowMaintenancePackages": "{count, plural, =1{1 low-maintenance package} other{{count} low-maintenance packages}}",
+  "@projectLowMaintenancePackages": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "projectWarnings": "{count, plural, =1{1 warning} other{{count} warnings}}",
+  "@projectWarnings": {
+    "placeholders": { "count": { "type": "int" } }
+  },
   "projectUnavailable": "Check unavailable",
   "projectStale": "Previously checked data",
   "projectWaiting": "Waiting for first check",
   "projectSave": "Save",
   "projectCancel": "Cancel",
   "projectDiscard": "Discard draft",
+  "projectDiscardMessage": "Your unsaved changes will be lost.",
   "projectRemove": "Remove project",
+  "projectRemoveMessage": "This project will be removed from your device.",
   "projectRemoveDependency": "Remove dependency",
   "projectReimport": "Re-import pubspecs",
   "projectReimportReview": "Review replaced declarations and removed members before saving.",
   "projectRefresh": "Check for updates",
-  "projectInvalid": "Enter a project name and valid versions and requirements.",
+  "projectInvalid": "Enter a project name and valid versions or ranges.",
   "projectImportFailed": "Could not read the selected pubspecs.",
   "projectStorageFailed": "Could not save or load projects.",
   "projectAddTo": "Add to projects",
   "projectAlreadyAdded": "Already tracked",
+  "projectUseLatestVersion": "Use latest version",
   "projectNotificationSetting": "Project notifications",
   "projectNotificationTitle": "Project package changes",
   "projectNotificationBody": "{count} tracked packages have release or maintenance changes.",

@@ -3,8 +3,9 @@ import 'package:trelza_peekpub/shared/package_release.dart';
 
 PackageDetails parsePackageDetails(
   String packageName,
-  Map<String, dynamic> json,
-) {
+  Map<String, dynamic> json, {
+  required DateTime checkedAt,
+}) {
   final latest = json['latest'] as Map<String, dynamic>;
   final pubspec = latest['pubspec'] as Map<String, dynamic>?;
   final environment = pubspec?['environment'] as Map<String, dynamic>?;
@@ -21,6 +22,7 @@ PackageDetails parsePackageDetails(
     ]),
     githubLink: pubspec?['repository'] as String?,
     version: latest['version'] as String?,
+    stableRelease: _stableReleaseSnapshot(json, checkedAt),
     description: pubspec?['description'] as String?,
     isDiscontinued: switch (json['isDiscontinued']) {
       final bool value => value,
@@ -32,6 +34,30 @@ PackageDetails parsePackageDetails(
     platforms: platforms?.keys ?? const [],
   );
 }
+
+StableReleaseSnapshot? _stableReleaseSnapshot(
+  Map<String, dynamic> json,
+  DateTime checkedAt,
+) {
+  try {
+    final version = parseLatestStableRelease(json);
+    return (
+      version: version,
+      checkedAt: checkedAt,
+      publishedAt: stableReleasePublication(json, version),
+      discontinued: parsePackageDiscontinued(json),
+    );
+  } on FormatException {
+    return null;
+  }
+}
+
+bool? parsePackageDiscontinued(Map<String, dynamic> json) =>
+    switch (json['isDiscontinued']) {
+      null => false,
+      final bool value => value,
+      _ => null,
+    };
 
 String _packageUrl(List<String> pathSegments) => Uri(
   scheme: 'https',

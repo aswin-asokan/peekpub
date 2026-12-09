@@ -4,19 +4,20 @@ import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class PackageMaintenanceBadge extends StatelessWidget {
-  const PackageMaintenanceBadge({super.key, required this.status});
+  const PackageMaintenanceBadge({super.key, required this.status, this.label});
 
   final PackageMaintenance status;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
     final colors = context.colorScheme;
-    final (label, background, foreground) = switch (status) {
+    final (statusLabel, background, foreground) = switch (status) {
       PackageMaintenance.good => (
         loc.goodMaintenance,
-        const Color(0xffdff3e4),
-        const Color(0xff23553b),
+        AppStyles.positiveSurface,
+        AppStyles.positiveText,
       ),
       PackageMaintenance.moderate => (
         loc.moderateMaintenance,
@@ -44,7 +45,7 @@ class PackageMaintenanceBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppStyles.smallRadius),
       ),
       child: Text(
-        label,
+        label ?? statusLabel,
         style: context.textTheme.labelSmall?.copyWith(color: foreground),
       ),
     );

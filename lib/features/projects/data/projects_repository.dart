@@ -63,10 +63,33 @@ class ProjectsRepository {
     await _syncPackages();
   });
 
+  Future<void> markPackageUpdated(
+    ProjectRow project, {
+    required String memberName,
+    required String packageName,
+    required bool dev,
+    required String latest,
+  }) => _logged(LogEvent.projectMarkUpdated, () async {
+    final draft = _decode(project).draft;
+    final member = draft.members.singleWhere(
+      (entry) => entry.name == memberName,
+    );
+    final dependency = member.dependencies.firstWhere(
+      (entry) =>
+          entry.name == packageName &&
+          entry.dev == dev &&
+          entry.source == DependencySource.pub,
+    );
+    if (!dependency.canMarkUpdated(latest)) return;
+    dependency.version = latest;
+    await _replace(project, jsonEncode(draft.toJson()));
+  });
+
   Future<void> addToProjects(
     String package,
-    List<ProjectDestination> destinations,
-  ) => _logged(LogEvent.projectSave, () async {
+    List<ProjectDestination> destinations, {
+    String version = '',
+  }) => _logged(LogEvent.projectSave, () async {
     if (!SavedPackage.isValidName(package)) throw const FormatException();
     for (final destination in destinations) {
       final row = await (database.select(
@@ -77,7 +100,9 @@ class ProjectsRepository {
           .where((entry) => entry.name == destination.member)
           .single;
       if (member.dependencies.any((entry) => entry.name == package)) continue;
-      member.dependencies.add(ProjectDependency(name: package, manual: true));
+      member.dependencies.add(
+        ProjectDependency(name: package, version: version, manual: true),
+      );
       await _replace(row, jsonEncode(draft.toJson()));
     }
     await _syncPackages();

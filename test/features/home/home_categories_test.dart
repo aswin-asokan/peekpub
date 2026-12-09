@@ -9,6 +9,7 @@ import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/home/presentation/screens/home.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
+import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 
 void main() {
   testWidgets('chips reset scroll and ignore active selection', (tester) async {
@@ -17,11 +18,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(_chip(tester, PackageCategory.latest).selected, isTrue);
     expect(find.byType(TextField), findsNothing);
+    final appBar = find.byType(AppBar);
+    final search = find.descendant(of: appBar, matching: find.text('Search'));
+    final chips = find.descendant(
+      of: appBar,
+      matching: find.byType(ChoiceChip),
+    );
+    expect(chips, findsNWidgets(5));
+    expect(
+      tester.getTopLeft(find.byType(CustomContainer).first).dy,
+      tester.getBottomLeft(appBar).dy,
+    );
+    final searchPosition = tester.getTopLeft(search);
+    final chipsPosition = tester.getTopLeft(chips.first);
     final list = find.byType(ListView);
     await tester.drag(list, const Offset(0, -500));
     await tester.pumpAndSettle();
     final controller = tester.widget<ListView>(list).controller!;
     expect(controller.offset, greaterThan(0));
+    expect(tester.getTopLeft(search), searchPosition);
+    expect(tester.getTopLeft(chips.first), chipsPosition);
     await tester.tap(find.byKey(const ValueKey(PackageCategory.trending)));
     await tester.pumpAndSettle();
     expect(controller.offset, 0);

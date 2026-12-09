@@ -1,13 +1,17 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/core/themes/dark_theme.dart';
+import 'package:trelza_peekpub/core/themes/light_theme.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
@@ -16,13 +20,204 @@ import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
+import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_overview_card.dart';
 import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/update_status_colors.dart';
 
 import '../favorites/fake_log_store.dart';
 
 void main() {
+  for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('project detail cards are readable in ${themeMode.name}', (
+      tester,
+    ) async {
+      final compact = themeMode == ThemeMode.light;
+      await tester.binding.setSurfaceSize(Size(compact ? 320 : 400, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final releaseDate = DateTime(2024, 12, 8, 12);
+      final repository = await _launch(
+        tester,
+        openProject: true,
+        themeMode: themeMode,
+        textScaler: TextScaler.linear(compact ? 1.6 : 1),
+        project: ProjectDraft(
+          name: 'PeekPub',
+          members: [
+            ProjectMember(
+              name: 'PeekPub',
+              version: '1.0.0+1',
+              flutterVersion: '>=3.50.2',
+              dartVersion: '^3.14.2',
+              usesFlutter: true,
+              dependencies: [
+                ProjectDependency(
+                  name: 'flutter',
+                  source: DependencySource.sdk,
+                ),
+                ProjectDependency(
+                  name: 'flutter_localizations',
+                  source: DependencySource.sdk,
+                ),
+                ProjectDependency(
+                  name: 'flutter_test',
+                  source: DependencySource.sdk,
+                  dev: true,
+                ),
+                ProjectDependency(name: 'sample_package', version: '^2.0.0'),
+              ],
+            ),
+          ],
+        ),
+        latestPackageVersion: '2.1.0',
+        packageReleaseDate: releaseDate,
+        packageDiscontinued: !compact,
+        sdkFeeds: [
+          ProjectSdkFeedsCompanion.insert(
+            name: 'flutter',
+            version: '3.50.2',
+            bundledDart: const Value('3.14.2'),
+            checkedAt: releaseDate,
+          ),
+        ],
+      );
+      final loc = lookupAppLocalizations(const Locale('en'));
+      final flutter = find.text('Flutter');
+      final dart = find.text('Dart');
+      final flutterPosition = tester.getTopLeft(flutter);
+      final dartPosition = tester.getTopLeft(dart);
+      if (compact) {
+        expect(dartPosition.dy, greaterThan(flutterPosition.dy));
+      } else {
+        expect(dartPosition.dy, closeTo(flutterPosition.dy, 2));
+        expect(dartPosition.dx, greaterThan(flutterPosition.dx));
+      }
+      expect(find.text('1.0.0+1'), findsOneWidget);
+      expect(find.text('${loc.projectLatest}: 3.14.2'), findsOneWidget);
+      final current = find.text(loc.packageUpToDate);
+      expect(current, findsNWidgets(2));
+      final scheme = Theme.of(tester.element(flutter)).colorScheme;
+      expect(
+        tester.widgetList<Text>(current).map((text) => text.style?.color),
+        List.filled(2, UpdateStatus.upToDate.colorsFor(scheme).foreground),
+      );
+      expect(
+        tester.widget<Text>(flutter).style?.color,
+        compact ? Colors.black : Colors.white,
+      );
+
+      final package = find.text('sample_package');
+      await tester.ensureVisible(package);
+      await tester.pumpAndSettle();
+      expect(find.text('(1)'), findsOneWidget);
+      expect(find.text('flutter'), findsNothing);
+      expect(find.text('flutter_localizations'), findsNothing);
+      expect(find.text('flutter_test'), findsNothing);
+      expect(find.text(loc.projectDevDependencies), findsNothing);
+      expect(find.text('^2.0.0 \u2192 2.1.0'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text(loc.packageUpdateAvailable)).style?.color,
+        UpdateStatus.updateAvailable.colorsFor(scheme).foreground,
+      );
+      expect(find.text('${loc.projectReleaseDate} · 8/12/24'), findsOneWidget);
+      expect(
+        find.text(compact ? loc.lowMaintenance : loc.discontinued),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<Text>(package).style?.color,
+        compact ? Colors.black : Colors.white,
+      );
+      expect(tester.takeException(), isNull);
+      await _finish(tester, repository);
+    });
+  }
+
+  for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets(
+      'project overview and creation sheet fit in ${themeMode.name}',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final repository = await _launch(
+          tester,
+          themeMode: themeMode,
+          textScaler: const TextScaler.linear(1.6),
+          project: ProjectDraft(
+            name: 'PeekPub',
+            importedFromPubspec: true,
+            members: [
+              ProjectMember(
+                name: 'trelza_peekpub',
+                dartVersion: '>=3.0.0',
+                usesFlutter: true,
+                dependencies: [
+                  ProjectDependency(name: 'sample_package', version: '2.0.0'),
+                ],
+              ),
+            ],
+          ),
+          latestPackageVersion: '2.0.0',
+          packageReleaseDate: DateTime.utc(2024),
+          packageDiscontinued: themeMode == ThemeMode.dark,
+        );
+        final loc = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(loc.projectWarnings(1)), findsOneWidget);
+        expect(find.text('pubspec.yaml · Flutter'), findsOneWidget);
+        expect(find.text('SDK >=3.0.0'), findsOneWidget);
+        expect(find.text(loc.projectPackageCount(1)), findsOneWidget);
+        final currentStatus = find.text(loc.projectAllUpToDate);
+        final scheme = Theme.of(tester.element(currentStatus)).colorScheme;
+        expect(
+          tester.widget<Text>(currentStatus).style?.color,
+          UpdateStatus.upToDate.colorsFor(scheme).foreground,
+        );
+        expect(find.byIcon(Icons.folder), findsWidgets);
+        expect(find.text(loc.lastChecked(loc.projectToday)), findsNothing);
+        expect(find.byType(ChoiceChip), findsNothing);
+
+        final search = find.byType(TextField);
+        final searchInput = tester.widget<TextField>(
+          find.descendant(of: find.byType(AppBar), matching: search),
+        );
+        expect(searchInput.decoration?.hintText, loc.projectSearch);
+        expect(searchInput.textAlign, TextAlign.center);
+        expect(
+          tester.getTopLeft(find.byType(ProjectOverviewCard)).dy -
+              tester.getBottomLeft(find.byType(AppBar)).dy,
+          AppStyles.itemGap,
+        );
+        await tester.enterText(search, 'unknown');
+        await tester.pumpAndSettle();
+        final noMatches = find.text(loc.projectNoMatches);
+        expect(noMatches, findsOneWidget);
+        expect(
+          tester.widget<Text>(noMatches).style?.color,
+          themeMode == ThemeMode.light ? Colors.black : Colors.white,
+        );
+        await tester.enterText(search, ' TRELZA ');
+        await tester.pumpAndSettle();
+        expect(find.text('PeekPub'), findsOneWidget);
+        await tester.tap(find.byTooltip(loc.clearSearch));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(loc.projectAdd));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(loc.projectCreationTitle).hitTestable(),
+          findsOneWidget,
+        );
+        expect(find.text(loc.projectPubspecDescription), findsOneWidget);
+        expect(find.text(loc.projectManualDescription), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _finish(tester, repository);
+      },
+    );
+  }
+
   for (final (outcome, message) in [
     (FavoriteCheckOutcome.busy, 'An update check is already running.'),
     (
@@ -55,14 +250,77 @@ void main() {
     });
   }
 
+  testWidgets('marks the selected project dependency as updated', (
+    tester,
+  ) async {
+    final repository = await _launch(
+      tester,
+      openProject: true,
+      project: ProjectDraft(
+        name: 'Workspace',
+        members: [
+          ProjectMember(
+            name: 'app',
+            dependencies: [
+              ProjectDependency(name: 'sample_package', version: '^1.0.0'),
+            ],
+          ),
+          ProjectMember(
+            name: 'tool',
+            dependencies: [
+              ProjectDependency(
+                name: 'sample_package',
+                version: '1.1.0',
+                dev: true,
+              ),
+            ],
+          ),
+        ],
+      ),
+      latestPackageVersion: '2.0.0',
+    );
+    final loc = lookupAppLocalizations(const Locale('en'));
+    final markUpdated = find.widgetWithText(
+      OutlinedButton,
+      loc.markPackageUpdated,
+    );
+    expect(markUpdated, findsWidgets);
+    await tester.ensureVisible(markUpdated.first);
+    await tester.tap(markUpdated.first);
+    await tester.pumpAndSettle();
+
+    final members = (await _read(tester, repository)).single.draft.members;
+    expect(members.first.dependencies.single.version, '2.0.0');
+    expect(members.last.dependencies.single.version, '1.1.0');
+    await tester.pumpAndSettle();
+    final normalRow = find.ancestor(
+      of: find.text('sample_package').first,
+      matching: find.byType(InkWell),
+    );
+    expect(find.descendant(of: normalRow, matching: markUpdated), findsNothing);
+    expect(
+      find.descendant(of: normalRow, matching: find.text(loc.packageUpToDate)),
+      findsOneWidget,
+    );
+    await _finish(tester, repository);
+  });
+
   testWidgets('manual project persists only after Save', (tester) async {
-    final repository = await _launch(tester);
-    await tester.tap(find.byTooltip('New project'));
+    await tester.binding.setSurfaceSize(const Size(640, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = await _launch(tester, themeMode: ThemeMode.dark);
+    await tester.tap(find.text('Add Project'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Manual'));
     await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(_field('Flutter version')).dy,
+      tester.getTopLeft(_field('Dart version')).dy,
+    );
     await tester.enterText(_field('Project name'), 'My application');
-    await tester.enterText(_field('Current Dart version'), '3.14.2');
+    await tester.enterText(_field('Member package'), 'my_application');
+    await tester.enterText(_field('Package version'), '1.2.3');
+    await tester.enterText(_field('Dart version'), '3.14.2');
     await tester.tap(find.text('Add dependency'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText), 'sample');
@@ -71,21 +329,88 @@ void main() {
     await tester.tap(find.text('sample_package'));
     await tester.pumpAndSettle();
     expect(find.text('sample_package'), findsOneWidget);
+    expect(find.text('(1)'), findsOneWidget);
+    final useLatest = find.text('Use latest version (v2.0.0)');
+    await tester.ensureVisible(useLatest);
+    await tester.tap(useLatest);
+    await tester.pumpAndSettle();
+    final dev = find.text('Dev dependency');
+    await tester.ensureVisible(dev);
+    await tester.tap(dev);
+    await tester.pumpAndSettle();
     expect(await _read(tester, repository), isEmpty);
-    final save = find.widgetWithText(FilledButton, 'Save');
-    await tester.scrollUntilVisible(
-      save,
-      240,
-      scrollable: find.byType(Scrollable).first,
-    );
+    final save = _editorSave();
+    expect(save.hitTestable(), findsOneWidget);
     await tester.tap(save);
     await tester.pumpAndSettle();
     final draft = (await _read(tester, repository)).single.draft;
     expect(draft.name, 'My application');
+    expect(draft.importedFromPubspec, isFalse);
+    expect(draft.members.single.name, 'my_application');
+    expect(draft.members.single.version, '1.2.3');
     expect(draft.members.single.dartVersion, '3.14.2');
     expect(draft.members.single.dependencies.single.name, 'sample_package');
+    expect(draft.members.single.dependencies.single.version, '2.0.0');
+    expect(draft.members.single.dependencies.single.dev, isTrue);
     await tester.pumpAndSettle();
     expect(find.text('My application'), findsWidgets);
+    await _finish(tester, repository);
+  });
+
+  testWidgets('back from Edit project returns to the same project', (
+    tester,
+  ) async {
+    final repository = await _launch(
+      tester,
+      project: ProjectDraft(name: 'Back target'),
+    );
+    await tester.tap(find.text('Back target'));
+    await tester.pumpAndSettle();
+    final projectPage = find.byType(ProjectPage);
+    final projectElement = tester.element(projectPage);
+    final projectNavigator = Navigator.of(projectElement);
+    final projectId = tester.widget<ProjectPage>(projectPage).id;
+    final router = GoRouter.of(projectElement);
+
+    for (final action in ['toolbar', 'system', 'discard']) {
+      await tester.tap(
+        find.byWidgetPredicate((widget) => widget is PopupMenuButton),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit project'));
+      await tester.pumpAndSettle();
+      expect(_editorSave(), findsOneWidget);
+      expect(router.state.uri.path, '/projects/$projectId/edit');
+      expect(
+        Navigator.of(tester.element(_editorSave())),
+        same(projectNavigator),
+      );
+      expect(find.byType(NavigationBar), findsNothing);
+      if (action == 'discard') {
+        await tester.enterText(_field('Project name'), 'Unsaved name');
+      }
+      if (action == 'toolbar') {
+        await tester.tap(find.byType(BackButton));
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await tester.pumpAndSettle();
+      if (action == 'discard') {
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.pumpAndSettle();
+        expect(_editorSave(), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Discard draft'));
+        await tester.pumpAndSettle();
+      }
+      expect(projectPage, findsOneWidget, reason: action);
+      expect(tester.element(projectPage), same(projectElement), reason: action);
+      expect(router.state.uri.path, '/projects/$projectId');
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Back target'), findsOneWidget);
+      expect(_editorSave(), findsNothing);
+    }
     await _finish(tester, repository);
   });
 
@@ -95,25 +420,73 @@ void main() {
     final original = FilePickerPlatform.instance;
     FilePickerPlatform.instance = _Picker();
     addTearDown(() => FilePickerPlatform.instance = original);
-    final repository = await _launch(tester);
-    await tester.tap(find.byTooltip('New project'));
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = await _launch(
+      tester,
+      themeMode: ThemeMode.light,
+      textScaler: const TextScaler.linear(1.6),
+    );
+    await tester.tap(find.text('Add Project'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pubspec'));
     await tester.pumpAndSettle();
     expect(find.text('imported_app'), findsWidgets);
     expect(await _read(tester, repository), isEmpty);
     await tester.enterText(_field('Project name'), 'Renamed project');
-    final save = find.widgetWithText(FilledButton, 'Save');
+    expect(_field('Dart version'), findsOneWidget);
+    expect(_field('Flutter version'), findsOneWidget);
+    expect(
+      tester.getTopLeft(_field('Dart version')).dy,
+      greaterThan(tester.getTopLeft(_field('Flutter version')).dy),
+    );
+    final nameInput = tester.widget<TextField>(
+      find.descendant(
+        of: _field('Project name'),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(nameInput.decoration?.enabledBorder, isA<OutlineInputBorder>());
+    expect(nameInput.decoration?.labelStyle?.fontSize, 14);
+    await tester.enterText(_field('Dart version'), '^3.6.0');
     await tester.scrollUntilVisible(
-      save,
-      240,
+      _field('Version'),
+      160,
       scrollable: find.byType(Scrollable).first,
     );
+    expect(_field('Version'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(_field('Version')).controller?.text,
+      '^1.0.0',
+    );
+    await tester.enterText(_field('Version'), '1.3.0');
+    final save = _editorSave();
+    expect(save.hitTestable(), findsOneWidget);
     await tester.tap(save);
     await tester.pumpAndSettle();
     final draft = (await _read(tester, repository)).single.draft;
     expect(draft.name, 'Renamed project');
-    expect(draft.members.single.dependencies.single.constraint, '^1.0.0');
+    expect(draft.members.single.dependencies.single.version, '1.3.0');
+    expect(draft.members.single.dartVersion, '^3.6.0');
+
+    await tester.tap(
+      find.byWidgetPredicate((widget) => widget is PopupMenuButton),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit project'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit project'), findsOneWidget);
+    expect(save.hitTestable(), findsOneWidget);
+    await tester.scrollUntilVisible(
+      _field('Version'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      tester.widget<TextFormField>(_field('Version')).controller?.text,
+      '1.3.0',
+    );
+    expect(tester.takeException(), isNull);
     await _finish(tester, repository);
   });
   testWidgets('package details adds to both selected projects', (tester) async {
@@ -122,6 +495,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('First'));
     await tester.tap(find.text('Second'));
+    await tester.tap(find.text('Use latest version'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Add to projects'));
     await tester.pumpAndSettle();
@@ -131,7 +505,84 @@ void main() {
         project.draft.members.single.dependencies.single.name,
         'sample_package',
       );
+      expect(project.draft.members.single.dependencies.single.version, '2.0.0');
     }
+    await _finish(tester, repository);
+  });
+
+  testWidgets('back from package details returns to the project page', (
+    tester,
+  ) async {
+    final repository = await _launch(
+      tester,
+      initialLocation: '/',
+      project: ProjectDraft(
+        name: 'PeekPub',
+        members: [
+          ProjectMember(
+            name: 'PeekPub',
+            dependencies: [
+              ProjectDependency(name: 'sample_package', version: '1.0.0'),
+            ],
+          ),
+        ],
+      ),
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Projects'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PeekPub'));
+    await tester.pumpAndSettle();
+    final projectPage = find.byType(ProjectPage);
+    final projectElement = tester.element(projectPage);
+    final projectNavigator = Navigator.of(projectElement);
+    final projectId = tester.widget<ProjectPage>(projectPage).id;
+    final router = GoRouter.of(projectElement);
+
+    for (final backAction in ['toolbar', 'system', 'browser history']) {
+      final projectLocation = router.routeInformationProvider.value;
+      await tester.tap(find.text('sample_package'));
+      await tester.pumpAndSettle();
+      final packagePage = find.byType(PackagePage);
+      expect(packagePage, findsOneWidget);
+      expect(
+        router.state.uri.path,
+        '/projects/$projectId/packages/sample_package',
+      );
+      expect(Navigator.of(tester.element(packagePage)), same(projectNavigator));
+      expect(find.byType(NavigationBar), findsNothing);
+
+      switch (backAction) {
+        case 'toolbar':
+          await tester.tap(find.byType(BackButton));
+        case 'system':
+          await tester.binding.handlePopRoute();
+        case 'browser history':
+          await router.routeInformationProvider.didPushRouteInformation(
+            projectLocation,
+          );
+      }
+      await tester.pumpAndSettle();
+      expect(packagePage, findsNothing);
+      expect(
+        tester.element(projectPage),
+        same(projectElement),
+        reason: backAction,
+      );
+      expect(router.state.uri.path, '/projects/$projectId');
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(ProjectsPage), findsNothing);
+    }
+
+    // Only a second Back takes the user to the projects list.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(projectPage, findsNothing);
+    expect(find.byType(ProjectsPage), findsOneWidget);
     await _finish(tester, repository);
   });
 }
@@ -162,21 +613,57 @@ Future<List<SavedProject>> _read(
 
 Finder _field(String label) => find.widgetWithText(TextFormField, label);
 
+Finder _editorSave() => find.descendant(
+  of: find.byType(AppBar),
+  matching: find.widgetWithText(FilledButton, 'Save'),
+);
+
 Future<ProjectsRepository> _launch(
   WidgetTester tester, {
+  String? initialLocation,
   bool openPackage = false,
   bool openProject = false,
   RefreshProjectMetadata? refresh,
+  ProjectDraft? project,
+  String? latestPackageVersion,
+  DateTime? packageReleaseDate,
+  bool? packageDiscontinued,
+  List<ProjectSdkFeedsCompanion> sdkFeeds = const [],
+  ThemeMode? themeMode,
+  TextScaler? textScaler,
 }) async {
   final database = FavoritesDatabase(NativeDatabase.memory());
   final logger = AppLogger(FakeLogStore());
   final repository = ProjectsRepository(database, logger);
-  var location = openPackage ? '/packages/sample_package' : '/projects';
-  if (openProject) {
-    final id = await tester.runAsync(
-      () => repository.save(ProjectDraft(name: 'Refresh project')),
-    );
-    location = '/projects/$id';
+  var location =
+      initialLocation ??
+      (openPackage ? '/packages/sample_package' : '/projects');
+  if (openProject || project != null) {
+    final id = await tester.runAsync(() async {
+      final id = await repository.save(
+        project ?? ProjectDraft(name: 'Refresh project'),
+      );
+      if (latestPackageVersion != null) {
+        await database
+            .update(database.projectPackages)
+            .write(
+              ProjectPackagesCompanion(
+                latest: Value(latestPackageVersion),
+                publishedAt: Value(packageReleaseDate),
+                discontinued: Value(packageDiscontinued),
+                checked: const Value(true),
+                lastCheckedAt: Value(DateTime.now().toUtc()),
+              ),
+            );
+      }
+      if (sdkFeeds.isNotEmpty) {
+        await database.batch(
+          (batch) => batch.insertAll(database.projectSdkFeeds, sdkFeeds),
+        );
+      }
+      return id;
+    });
+    if (openProject) location = '/projects/$id';
   }
   final router = createAppRouter(initialLocation: location);
   if (openPackage) {
@@ -199,6 +686,15 @@ Future<ProjectsRepository> _launch(
         ),
       ],
       child: MaterialApp.router(
+        theme: themeMode == null ? null : lightmode,
+        darkTheme: themeMode == null ? null : darkmode,
+        themeMode: themeMode,
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         routerConfig: router,

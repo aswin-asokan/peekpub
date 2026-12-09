@@ -2,6 +2,13 @@ import 'package:pub_semver/pub_semver.dart';
 
 enum PackageMaintenance { good, moderate, low, discontinued }
 
+typedef StableReleaseSnapshot = ({
+  String? version,
+  DateTime checkedAt,
+  DateTime? publishedAt,
+  bool? discontinued,
+});
+
 final _publicationTimestamp = RegExp(
   r'^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])'
   r'(?:T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?'
@@ -34,6 +41,22 @@ PackageMaintenance? classifyPackageMaintenance({
     <= 90 => PackageMaintenance.good,
     <= 365 => PackageMaintenance.moderate,
     _ => PackageMaintenance.low,
+  };
+}
+
+PackageMaintenance? packageMaintenanceWarning({
+  required DateTime? publishedAt,
+  required bool? discontinued,
+  required DateTime now,
+}) {
+  final status = classifyPackageMaintenance(
+    publishedAt: publishedAt,
+    isDiscontinued: discontinued == true,
+    now: now,
+  );
+  return switch (status) {
+    PackageMaintenance.low || PackageMaintenance.discontinued => status,
+    _ => null,
   };
 }
 

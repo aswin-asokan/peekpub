@@ -15,17 +15,18 @@ import 'package:trelza_peekpub/features/home/domain/package_category.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/list_card.dart';
-import 'package:trelza_peekpub/features/home/presentation/widgets/package_search_bar.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
+import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
+import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
 void main() {
   testWidgets(
-    'Favorites uses the loaded version and restores its tab after details',
+    'Favorites opens with release details and restores its tab after details',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(340, 700));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -40,9 +41,13 @@ void main() {
           readRelease: (_) async {
             releaseChecks++;
             return (
-              status: PackageReleaseStatus.found,
-              version: '2.1.0',
-              retryAt: null,
+              release: (
+                status: PackageReleaseStatus.found,
+                version: '2.1.0',
+                retryAt: null,
+              ),
+              publishedAt: null,
+              discontinued: false,
             );
           },
           logger: logger,
@@ -85,6 +90,12 @@ void main() {
         documentationLink:
             'https://pub.dev/documentation/sample_package/latest/',
         version: '2.0.0',
+        stableRelease: (
+          version: '2.0.0',
+          checkedAt: DateTime.utc(2026, 12, 7),
+          publishedAt: null,
+          discontinued: true,
+        ),
         platforms: [],
       );
       details.pending.single.complete(entry);
@@ -101,15 +112,33 @@ void main() {
 
       router.goNamed('favorites');
       await tester.pumpAndSettle();
-      expect(find.text('Saved version: 2.0.0'), findsOneWidget);
-      final favoriteCard = tester.getRect(find.byType(CustomContainer).first);
+      final loc = lookupAppLocalizations(const Locale('en'));
+      final savedVersion = find.text('v2.0.0');
+      expect(savedVersion, findsOneWidget);
+      expect(find.text(loc.discontinued), findsOneWidget);
+      expect(find.text(loc.packageUpToDate), findsWidgets);
+      expect(
+        find.text(
+          loc.lastChecked(
+            tester
+                .element(savedVersion)
+                .formatShortDate(entry.stableRelease!.checkedAt),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(releaseChecks, 0);
+      final favoriteCard = tester.getRect(
+        find.ancestor(of: savedVersion, matching: find.byType(InkWell)),
+      );
       expect(favoriteCard.left, detailsCard.left);
       expect(favoriteCard.width, detailsCard.width);
       expect(find.byIcon(Icons.refresh), findsNothing);
       await tester.drag(find.byType(CustomScrollView), const Offset(0, 360));
       await tester.pumpAndSettle();
       expect(releaseChecks, 1);
-      expect(find.text('Latest stable version: 2.1.0'), findsOneWidget);
+      expect(find.text('v2.0.0 \u2192 v2.1.0'), findsOneWidget);
+      expect(find.text(loc.discontinued), findsNothing);
       await tester.tap(find.text(name));
       await tester.pump();
       expect(details.names, [name, name]);
@@ -122,6 +151,16 @@ void main() {
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         1,
       );
+      final markUpdated = find.widgetWithText(
+        OutlinedButton,
+        loc.markPackageUpdated,
+      );
+      await tester.ensureVisible(markUpdated);
+      await tester.tap(markUpdated);
+      await tester.pumpAndSettle();
+      expect(favorites.state.packages?.single.savedVersion, '2.1.0');
+      expect(find.text('v2.1.0'), findsOneWidget);
+      expect(markUpdated, findsNothing);
       await tester.tap(find.byTooltip('Remove $name from favorites'));
       await tester.pumpAndSettle();
       expect(
@@ -239,7 +278,7 @@ void main() {
     expect(homeOffset, greaterThan(0));
     final launcherRect = tester.getRect(
       find.descendant(
-        of: find.byType(PackageSearchBar),
+        of: find.byType(ToolbarSearchField),
         matching: find.byType(TextButton),
       ),
     );
@@ -453,7 +492,7 @@ void main() {
       details.pending.single.complete(_metadata());
       await tester.pumpAndSettle();
       expect(find.text('Updated on'), findsOneWidget);
-      expect(find.text('Jan 1, 2025'), findsOneWidget);
+      expect(find.text('1/1/25'), findsOneWidget);
       expect(find.text('Discontinued'), findsOneWidget);
       expect(find.text('v1.2.3-beta.12345+678910'), findsOneWidget);
       expect(details.names, ['example']);

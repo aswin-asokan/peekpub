@@ -5,8 +5,11 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
 import 'package:trelza_peekpub/features/projects/data/project_tables.dart';
+import 'package:trelza_peekpub/shared/package_release.dart';
 
 part 'favorites_database.g.dart';
+
+const favoriteReleaseCheckInterval = Duration(days: 1);
 
 class Favorites extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -14,6 +17,8 @@ class Favorites extends Table {
   TextColumn get savedVersion => text()();
   DateTimeColumn get savedAt => dateTime()();
   TextColumn get latestVersion => text().nullable()();
+  DateTimeColumn get publishedAt => dateTime().nullable()();
+  BoolColumn get discontinued => boolean().nullable()();
   TextColumn get notifiedVersion => text().nullable()();
   DateTimeColumn get lastCheckedAt => dateTime().nullable()();
   DateTimeColumn get nextCheckAt => dateTime().nullable()();
@@ -72,7 +77,7 @@ class FavoritesDatabase extends _$FavoritesDatabase {
       );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -82,8 +87,8 @@ class FavoritesDatabase extends _$FavoritesDatabase {
           .insert(const UpdateSettingsCompanion(id: Value(1)));
     },
     onUpgrade: (migrator, from, to) async {
-      if (from < 2) {
-        await transaction(() async {
+      await transaction(() async {
+        if (from < 2) {
           await migrator.addColumn(
             updateSettings,
             updateSettings.projectNotificationsEnabled,
@@ -91,21 +96,62 @@ class FavoritesDatabase extends _$FavoritesDatabase {
           await migrator.createTable(projects);
           await migrator.createTable(projectPackages);
           await migrator.createTable(projectSdkFeeds);
-        });
-      }
+        } else if (from < 3) {
+          await migrator.addColumn(
+            projectPackages,
+            projectPackages.lastCheckedAt,
+          );
+        }
+        if (from < 4) {
+          await migrator.addColumn(favorites, favorites.publishedAt);
+          await migrator.addColumn(favorites, favorites.discontinued);
+          // Refresh older release snapshots while keeping scheduled retries.
+          await (update(favorites)..where((row) => row.failures.equals(0)))
+              .write(const FavoritesCompanion(nextCheckAt: Value(null)));
+        }
+      });
     },
   );
 
   Future<List<Favorite>> loadFavorites() =>
       (select(favorites)..orderBy([(row) => OrderingTerm.asc(row.name)])).get();
 
-  Future<void> addFavorite(SavedPackage package) async {
-    await into(favorites)
-        .insert(_entry(package), mode: InsertMode.insertOrIgnore);
+  Future<void> addFavorite(
+    SavedPackage package, {
+    StableReleaseSnapshot? stableRelease,
+  }) async {
+    final entry = _entry(package);
+    await into(favorites).insert(switch (stableRelease) {
+      (
+        :final version,
+        :final checkedAt,
+        :final publishedAt,
+        :final discontinued,
+      ) =>
+        entry.copyWith(
+          latestVersion: Value(version),
+          publishedAt: Value(publishedAt),
+          discontinued: Value(discontinued),
+          lastCheckedAt: Value(checkedAt),
+          nextCheckAt: Value(checkedAt.add(favoriteReleaseCheckInterval)),
+        ),
+      null => entry,
+    }, mode: InsertMode.insertOrIgnore);
   }
 
   Future<void> removeFavorite(int id) async {
     await (delete(favorites)..where((row) => row.id.equals(id))).go();
+  }
+
+  Future<void> markFavoriteUpdated(Favorite favorite) async {
+    final latest = favorite.latestVersion;
+    if (!isNewerPubVersion(latest, favorite.savedVersion)) return;
+    await (update(favorites)..where(
+          (row) =>
+              row.id.equals(favorite.id) &
+              row.savedVersion.equals(favorite.savedVersion),
+        ))
+        .write(FavoritesCompanion(savedVersion: Value(latest!)));
   }
 
   Future<int> mergeFavorites(List<SavedPackage> packages) =>

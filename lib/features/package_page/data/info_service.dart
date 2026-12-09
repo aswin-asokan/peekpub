@@ -16,7 +16,7 @@ typedef PackageReleaseResult = ({
   DateTime? retryAt,
 });
 
-typedef ProjectReleaseResult = ({
+typedef PackageReleaseMetadata = ({
   PackageReleaseResult release,
   DateTime? publishedAt,
   bool? discontinued,
@@ -46,6 +46,7 @@ class PubDevService implements PackageDetailsRepository {
       final details = parsePackageDetails(
         packageName,
         jsonDecode(response.body) as Map<String, dynamic>,
+        checkedAt: DateTime.now().toUtc(),
       );
       _logger?.record(LogEvent.packageDetails, LogOutcome.succeeded);
       return details;
@@ -66,17 +67,16 @@ class PubDevService implements PackageDetailsRepository {
     }
   }
 
-  Future<PackageReleaseResult> fetchStableRelease(String packageName) async =>
-      (await fetchProjectRelease(packageName)).release;
-
-  Future<ProjectReleaseResult> fetchProjectRelease(String packageName) async {
+  Future<PackageReleaseMetadata> fetchReleaseMetadata(
+    String packageName,
+  ) async {
     try {
       final response = await _getPackage(
         packageName,
         timeout: const Duration(seconds: 7),
       );
       if (response.statusCode == 404) {
-        return _projectResult(PackageReleaseStatus.missing);
+        return _releaseMetadata(PackageReleaseStatus.missing);
       }
       if (response.statusCode != 200) {
         final now = DateTime.now().toUtc();
@@ -85,32 +85,28 @@ class PubDevService implements PackageDetailsRepository {
             (response.statusCode == 429
                 ? now.add(const Duration(minutes: 15))
                 : null);
-        return _projectResult(PackageReleaseStatus.retry, retryAt: retryAt);
+        return _releaseMetadata(PackageReleaseStatus.retry, retryAt: retryAt);
       }
 
       final json = jsonDecode(response.body);
       if (json is! Map<String, dynamic>) throw const FormatException();
       final version = parseLatestStableRelease(json);
-      return _projectResult(
+      return _releaseMetadata(
         PackageReleaseStatus.found,
         version: version,
         publishedAt: stableReleasePublication(json, version),
-        discontinued: switch (json['isDiscontinued']) {
-          null => false,
-          final bool value => value,
-          _ => null,
-        },
+        discontinued: parsePackageDiscontinued(json),
       );
     } on FormatException {
-      return _projectResult(PackageReleaseStatus.malformed);
+      return _releaseMetadata(PackageReleaseStatus.malformed);
     } on http.ClientException {
-      return _projectResult(PackageReleaseStatus.retry);
+      return _releaseMetadata(PackageReleaseStatus.retry);
     } on TimeoutException {
-      return _projectResult(PackageReleaseStatus.retry);
+      return _releaseMetadata(PackageReleaseStatus.retry);
     }
   }
 
-  ProjectReleaseResult _projectResult(
+  PackageReleaseMetadata _releaseMetadata(
     PackageReleaseStatus status, {
     String? version,
     DateTime? retryAt,

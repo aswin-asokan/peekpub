@@ -19,6 +19,9 @@ import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 
+const _projectEditRoute = '/projects/:id/edit';
+const _projectPackageRoute = '/projects/:id/packages/:packageName';
+
 GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
   final rootNavigator = GlobalKey<NavigatorState>();
   final router = GoRouter(
@@ -37,8 +40,13 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
     ),
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            _AppShell(location: state.uri, navigationShell: navigationShell),
+        builder: (context, state, navigationShell) => _AppShell(
+          location: state.uri,
+          navigationShell: navigationShell,
+          showNavigation:
+              state.fullPath != _projectEditRoute &&
+              state.fullPath != _projectPackageRoute,
+        ),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -90,21 +98,7 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
                     parentNavigatorKey: rootNavigator,
                     path: 'packages/:packageName',
                     name: 'package',
-                    builder: (context, state) {
-                      final extra = state.extra;
-                      final version = extra is Map ? extra['version'] : null;
-                      final description = extra is Map
-                          ? extra['description']
-                          : null;
-                      return PackagePage(
-                        key: ValueKey(state.pathParameters['packageName']),
-                        packageName: state.pathParameters['packageName']!,
-                        packageVersion: version is String ? version : null,
-                        packageDescription: description is String
-                            ? description
-                            : null,
-                      );
-                    },
+                    builder: (context, state) => _buildPackagePage(state),
                   ),
                 ],
               ),
@@ -137,6 +131,32 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
                     builder: (context, state) => ProjectPage(
                       id: int.tryParse(state.pathParameters['id'] ?? ''),
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'packages/:packageName',
+                        name: 'projectPackage',
+                        builder: (context, state) => _buildPackagePage(state),
+                      ),
+                      GoRoute(
+                        path: 'edit',
+                        name: 'editProject',
+                        redirect: (_, state) {
+                          final id = state.pathParameters['id']!;
+                          final input = state.extra;
+                          if (input is ProjectEditorInput &&
+                              input.previous?.row.id.toString() == id) {
+                            return null;
+                          }
+                          return state.namedLocation(
+                            'project',
+                            pathParameters: {'id': id},
+                          );
+                        },
+                        builder: (context, state) => ProjectEditor(
+                          input: state.extra as ProjectEditorInput,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -193,10 +213,14 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
       final match = router.routerDelegate.currentConfiguration;
       if (match.isEmpty && !match.isError) return;
       final name = match.isError ? null : match.last.route.name;
-      final current = LogRoute.values.firstWhere(
-        (route) => route.name == name,
-        orElse: () => LogRoute.unknown,
-      );
+      final current = switch (name) {
+        'editProject' => LogRoute.projectEditor,
+        'projectPackage' => LogRoute.package,
+        _ => LogRoute.values.firstWhere(
+          (route) => route.name == name,
+          orElse: () => LogRoute.unknown,
+        ),
+      };
       if (current == previous) return;
       logger.navigation(previous, current);
       previous = current;
@@ -210,11 +234,28 @@ Map<String, String?> _packageExtra(PackageInfo package) => {
   'description': package.description,
 };
 
+Widget _buildPackagePage(GoRouterState state) {
+  final extra = state.extra;
+  final version = extra is Map ? extra['version'] : null;
+  final description = extra is Map ? extra['description'] : null;
+  return PackagePage(
+    key: ValueKey(state.pathParameters['packageName']),
+    packageName: state.pathParameters['packageName']!,
+    packageVersion: version is String ? version : null,
+    packageDescription: description is String ? description : null,
+  );
+}
+
 class _AppShell extends StatefulWidget {
-  const _AppShell({required this.location, required this.navigationShell});
+  const _AppShell({
+    required this.location,
+    required this.navigationShell,
+    required this.showNavigation,
+  });
 
   final Uri location;
   final StatefulNavigationShell navigationShell;
+  final bool showNavigation;
 
   @override
   State<_AppShell> createState() => _AppShellState();
@@ -269,10 +310,12 @@ class _AppShellState extends State<_AppShell> {
       onPopInvokedWithResult: guardExit ? _confirmExit : null,
       child: Scaffold(
         body: navigationShell,
-        bottomNavigationBar: _AppNavigationBar(
-          selectedIndex: navigationShell.currentIndex,
-          onDestinationSelected: navigationShell.goBranch,
-        ),
+        bottomNavigationBar: widget.showNavigation
+            ? _AppNavigationBar(
+                selectedIndex: navigationShell.currentIndex,
+                onDestinationSelected: navigationShell.goBranch,
+              )
+            : null,
       ),
     );
   }

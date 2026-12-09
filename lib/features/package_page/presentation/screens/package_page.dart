@@ -39,7 +39,18 @@ class PackagePage extends StatelessWidget {
           scrolledUnderElevation: 0,
           title: Text(context.loc.packagePageTitle),
           actions: [
-            AddToProjectsButton(package: packageName),
+            Builder(
+              builder: (context) {
+                final state = context.watch<PackageDetailsCubit>().state;
+                final details = state is PackageDetailsLoaded
+                    ? state.details
+                    : null;
+                return AddToProjectsButton(
+                  package: packageName,
+                  version: details?.version ?? packageVersion,
+                );
+              },
+            ),
             Builder(
               builder: (context) {
                 final favorites = context.watch<FavoritesCubit?>();
@@ -48,9 +59,10 @@ class PackagePage extends StatelessWidget {
                   return const SizedBox.shrink();
                 }
                 final state = context.watch<PackageDetailsCubit>().state;
-                final version = state is PackageDetailsLoaded
-                    ? state.details.version
+                final details = state is PackageDetailsLoaded
+                    ? state.details
                     : null;
+                final version = details?.version;
                 final saved = packages
                     .where((entry) => entry.name == packageName)
                     .firstOrNull;
@@ -63,7 +75,11 @@ class PackagePage extends StatelessWidget {
                   favoriteId: saved?.id,
                   onRemove: favorites.remove,
                   onAdd: canAdd
-                      ? () => favorites.add(packageName, version)
+                      ? () => favorites.add(
+                          packageName,
+                          version,
+                          stableRelease: details?.stableRelease,
+                        )
                       : null,
                 );
               },

@@ -1,9 +1,12 @@
+import 'package:trelza_peekpub/shared/package_release.dart';
+
 class PackageDetails {
   PackageDetails({
     required this.pubDevLink,
     required this.documentationLink,
     this.githubLink,
     this.version,
+    this.stableRelease,
     this.description,
     this.isDiscontinued,
     this.publishedAt,
@@ -16,6 +19,7 @@ class PackageDetails {
   final String documentationLink;
   final String? githubLink;
   final String? version;
+  final StableReleaseSnapshot? stableRelease;
   final String? description;
   final bool? isDiscontinued;
   final DateTime? publishedAt;

@@ -62,13 +62,13 @@ void favoriteUpdateDispatcher() {
 
       final projects = ProjectChecker(
         database,
-        pubDev.fetchProjectRelease,
+        pubDev.fetchReleaseMetadata,
         logger,
         sendSummary: (count) => summary(count, projects: true),
       );
       final checker = FavoriteUpdateChecker(
         database: database,
-        readRelease: pubDev.fetchStableRelease,
+        readRelease: pubDev.fetchReleaseMetadata,
         sendSummary: summary,
         checkProjects: projects.checkWithinClaim,
         logger: logger,

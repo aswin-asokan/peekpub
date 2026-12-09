@@ -55,7 +55,7 @@ class _PeekPubAppState extends State<PeekPubApp> {
   late final _sdk = ProjectSdkService(_database, _client, widget.logger);
   late final _projects = ProjectChecker(
     _database,
-    _packageDetails.fetchProjectRelease,
+    _packageDetails.fetchReleaseMetadata,
     widget.logger,
     sendSummary: _notifications == null
         ? null
@@ -63,7 +63,7 @@ class _PeekPubAppState extends State<PeekPubApp> {
   );
   late final _checker = FavoriteUpdateChecker(
     database: _database,
-    readRelease: _packageDetails.fetchStableRelease,
+    readRelease: _packageDetails.fetchReleaseMetadata,
     sendSummary: _notifications == null ? null : _summary,
     checkProjects: _projects.checkWithinClaim,
     logger: widget.logger,

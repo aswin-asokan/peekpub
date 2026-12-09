@@ -65,6 +65,31 @@ class $FavoritesTable extends Favorites
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _publishedAtMeta = const VerificationMeta(
+    'publishedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> publishedAt = GeneratedColumn<DateTime>(
+    'published_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _discontinuedMeta = const VerificationMeta(
+    'discontinued',
+  );
+  @override
+  late final GeneratedColumn<bool> discontinued = GeneratedColumn<bool>(
+    'discontinued',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("discontinued" IN (0, 1))',
+    ),
+  );
   static const VerificationMeta _notifiedVersionMeta = const VerificationMeta(
     'notifiedVersion',
   );
@@ -118,6 +143,8 @@ class $FavoritesTable extends Favorites
     savedVersion,
     savedAt,
     latestVersion,
+    publishedAt,
+    discontinued,
     notifiedVersion,
     lastCheckedAt,
     nextCheckAt,
@@ -171,6 +198,24 @@ class $FavoritesTable extends Favorites
         latestVersion.isAcceptableOrUnknown(
           data['latest_version']!,
           _latestVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('published_at')) {
+      context.handle(
+        _publishedAtMeta,
+        publishedAt.isAcceptableOrUnknown(
+          data['published_at']!,
+          _publishedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('discontinued')) {
+      context.handle(
+        _discontinuedMeta,
+        discontinued.isAcceptableOrUnknown(
+          data['discontinued']!,
+          _discontinuedMeta,
         ),
       );
     }
@@ -236,6 +281,14 @@ class $FavoritesTable extends Favorites
         DriftSqlType.string,
         data['${effectivePrefix}latest_version'],
       ),
+      publishedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}published_at'],
+      ),
+      discontinued: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}discontinued'],
+      ),
       notifiedVersion: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}notified_version'],
@@ -267,6 +320,8 @@ class Favorite extends DataClass implements Insertable<Favorite> {
   final String savedVersion;
   final DateTime savedAt;
   final String? latestVersion;
+  final DateTime? publishedAt;
+  final bool? discontinued;
   final String? notifiedVersion;
   final DateTime? lastCheckedAt;
   final DateTime? nextCheckAt;
@@ -277,6 +332,8 @@ class Favorite extends DataClass implements Insertable<Favorite> {
     required this.savedVersion,
     required this.savedAt,
     this.latestVersion,
+    this.publishedAt,
+    this.discontinued,
     this.notifiedVersion,
     this.lastCheckedAt,
     this.nextCheckAt,
@@ -291,6 +348,12 @@ class Favorite extends DataClass implements Insertable<Favorite> {
     map['saved_at'] = Variable<DateTime>(savedAt);
     if (!nullToAbsent || latestVersion != null) {
       map['latest_version'] = Variable<String>(latestVersion);
+    }
+    if (!nullToAbsent || publishedAt != null) {
+      map['published_at'] = Variable<DateTime>(publishedAt);
+    }
+    if (!nullToAbsent || discontinued != null) {
+      map['discontinued'] = Variable<bool>(discontinued);
     }
     if (!nullToAbsent || notifiedVersion != null) {
       map['notified_version'] = Variable<String>(notifiedVersion);
@@ -314,6 +377,12 @@ class Favorite extends DataClass implements Insertable<Favorite> {
       latestVersion: latestVersion == null && nullToAbsent
           ? const Value.absent()
           : Value(latestVersion),
+      publishedAt: publishedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(publishedAt),
+      discontinued: discontinued == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discontinued),
       notifiedVersion: notifiedVersion == null && nullToAbsent
           ? const Value.absent()
           : Value(notifiedVersion),
@@ -338,6 +407,8 @@ class Favorite extends DataClass implements Insertable<Favorite> {
       savedVersion: serializer.fromJson<String>(json['savedVersion']),
       savedAt: serializer.fromJson<DateTime>(json['savedAt']),
       latestVersion: serializer.fromJson<String?>(json['latestVersion']),
+      publishedAt: serializer.fromJson<DateTime?>(json['publishedAt']),
+      discontinued: serializer.fromJson<bool?>(json['discontinued']),
       notifiedVersion: serializer.fromJson<String?>(json['notifiedVersion']),
       lastCheckedAt: serializer.fromJson<DateTime?>(json['lastCheckedAt']),
       nextCheckAt: serializer.fromJson<DateTime?>(json['nextCheckAt']),
@@ -353,6 +424,8 @@ class Favorite extends DataClass implements Insertable<Favorite> {
       'savedVersion': serializer.toJson<String>(savedVersion),
       'savedAt': serializer.toJson<DateTime>(savedAt),
       'latestVersion': serializer.toJson<String?>(latestVersion),
+      'publishedAt': serializer.toJson<DateTime?>(publishedAt),
+      'discontinued': serializer.toJson<bool?>(discontinued),
       'notifiedVersion': serializer.toJson<String?>(notifiedVersion),
       'lastCheckedAt': serializer.toJson<DateTime?>(lastCheckedAt),
       'nextCheckAt': serializer.toJson<DateTime?>(nextCheckAt),
@@ -366,6 +439,8 @@ class Favorite extends DataClass implements Insertable<Favorite> {
     String? savedVersion,
     DateTime? savedAt,
     Value<String?> latestVersion = const Value.absent(),
+    Value<DateTime?> publishedAt = const Value.absent(),
+    Value<bool?> discontinued = const Value.absent(),
     Value<String?> notifiedVersion = const Value.absent(),
     Value<DateTime?> lastCheckedAt = const Value.absent(),
     Value<DateTime?> nextCheckAt = const Value.absent(),
@@ -378,6 +453,8 @@ class Favorite extends DataClass implements Insertable<Favorite> {
     latestVersion: latestVersion.present
         ? latestVersion.value
         : this.latestVersion,
+    publishedAt: publishedAt.present ? publishedAt.value : this.publishedAt,
+    discontinued: discontinued.present ? discontinued.value : this.discontinued,
     notifiedVersion: notifiedVersion.present
         ? notifiedVersion.value
         : this.notifiedVersion,
@@ -398,6 +475,12 @@ class Favorite extends DataClass implements Insertable<Favorite> {
       latestVersion: data.latestVersion.present
           ? data.latestVersion.value
           : this.latestVersion,
+      publishedAt: data.publishedAt.present
+          ? data.publishedAt.value
+          : this.publishedAt,
+      discontinued: data.discontinued.present
+          ? data.discontinued.value
+          : this.discontinued,
       notifiedVersion: data.notifiedVersion.present
           ? data.notifiedVersion.value
           : this.notifiedVersion,
@@ -419,6 +502,8 @@ class Favorite extends DataClass implements Insertable<Favorite> {
           ..write('savedVersion: $savedVersion, ')
           ..write('savedAt: $savedAt, ')
           ..write('latestVersion: $latestVersion, ')
+          ..write('publishedAt: $publishedAt, ')
+          ..write('discontinued: $discontinued, ')
           ..write('notifiedVersion: $notifiedVersion, ')
           ..write('lastCheckedAt: $lastCheckedAt, ')
           ..write('nextCheckAt: $nextCheckAt, ')
@@ -434,6 +519,8 @@ class Favorite extends DataClass implements Insertable<Favorite> {
     savedVersion,
     savedAt,
     latestVersion,
+    publishedAt,
+    discontinued,
     notifiedVersion,
     lastCheckedAt,
     nextCheckAt,
@@ -448,6 +535,8 @@ class Favorite extends DataClass implements Insertable<Favorite> {
           other.savedVersion == this.savedVersion &&
           other.savedAt == this.savedAt &&
           other.latestVersion == this.latestVersion &&
+          other.publishedAt == this.publishedAt &&
+          other.discontinued == this.discontinued &&
           other.notifiedVersion == this.notifiedVersion &&
           other.lastCheckedAt == this.lastCheckedAt &&
           other.nextCheckAt == this.nextCheckAt &&
@@ -460,6 +549,8 @@ class FavoritesCompanion extends UpdateCompanion<Favorite> {
   final Value<String> savedVersion;
   final Value<DateTime> savedAt;
   final Value<String?> latestVersion;
+  final Value<DateTime?> publishedAt;
+  final Value<bool?> discontinued;
   final Value<String?> notifiedVersion;
   final Value<DateTime?> lastCheckedAt;
   final Value<DateTime?> nextCheckAt;
@@ -470,6 +561,8 @@ class FavoritesCompanion extends UpdateCompanion<Favorite> {
     this.savedVersion = const Value.absent(),
     this.savedAt = const Value.absent(),
     this.latestVersion = const Value.absent(),
+    this.publishedAt = const Value.absent(),
+    this.discontinued = const Value.absent(),
     this.notifiedVersion = const Value.absent(),
     this.lastCheckedAt = const Value.absent(),
     this.nextCheckAt = const Value.absent(),
@@ -481,6 +574,8 @@ class FavoritesCompanion extends UpdateCompanion<Favorite> {
     required String savedVersion,
     required DateTime savedAt,
     this.latestVersion = const Value.absent(),
+    this.publishedAt = const Value.absent(),
+    this.discontinued = const Value.absent(),
     this.notifiedVersion = const Value.absent(),
     this.lastCheckedAt = const Value.absent(),
     this.nextCheckAt = const Value.absent(),
@@ -494,6 +589,8 @@ class FavoritesCompanion extends UpdateCompanion<Favorite> {
     Expression<String>? savedVersion,
     Expression<DateTime>? savedAt,
     Expression<String>? latestVersion,
+    Expression<DateTime>? publishedAt,
+    Expression<bool>? discontinued,
     Expression<String>? notifiedVersion,
     Expression<DateTime>? lastCheckedAt,
     Expression<DateTime>? nextCheckAt,
@@ -505,6 +602,8 @@ class FavoritesCompanion extends UpdateCompanion<Favorite> {
       if (savedVersion != null) 'saved_version': savedVersion,
       if (savedAt != null) 'saved_at': savedAt,
       if (latestVersion != null) 'latest_version': latestVersion,
+      if (publishedAt != null) 'published_at': publishedAt,
+      if (discontinued != null) 'discontinued': discontinued,
       if (notifiedVersion != null) 'notified_version': notifiedVersion,
       if (lastCheckedAt != null) 'last_checked_at': lastCheckedAt,
       if (nextCheckAt != null) 'next_check_at': nextCheckAt,
@@ -518,6 +617,8 @@ class FavoritesCompanion extends UpdateCompanion<Favorite> {
     Value<String>? savedVersion,
     Value<DateTime>? savedAt,
     Value<String?>? latestVersion,
+    Value<DateTime?>? publishedAt,
+    Value<bool?>? discontinued,
     Value<String?>? notifiedVersion,
     Value<DateTime?>? lastCheckedAt,
     Value<DateTime?>? nextCheckAt,
@@ -529,6 +630,8 @@ class FavoritesCompanion extends UpdateCompanion<Favorite> {
       savedVersion: savedVersion ?? this.savedVersion,
       savedAt: savedAt ?? this.savedAt,
       latestVersion: latestVersion ?? this.latestVersion,
+      publishedAt: publishedAt ?? this.publishedAt,
+      discontinued: discontinued ?? this.discontinued,
       notifiedVersion: notifiedVersion ?? this.notifiedVersion,
       lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
       nextCheckAt: nextCheckAt ?? this.nextCheckAt,
@@ -554,6 +657,12 @@ class FavoritesCompanion extends UpdateCompanion<Favorite> {
     if (latestVersion.present) {
       map['latest_version'] = Variable<String>(latestVersion.value);
     }
+    if (publishedAt.present) {
+      map['published_at'] = Variable<DateTime>(publishedAt.value);
+    }
+    if (discontinued.present) {
+      map['discontinued'] = Variable<bool>(discontinued.value);
+    }
     if (notifiedVersion.present) {
       map['notified_version'] = Variable<String>(notifiedVersion.value);
     }
@@ -577,6 +686,8 @@ class FavoritesCompanion extends UpdateCompanion<Favorite> {
           ..write('savedVersion: $savedVersion, ')
           ..write('savedAt: $savedAt, ')
           ..write('latestVersion: $latestVersion, ')
+          ..write('publishedAt: $publishedAt, ')
+          ..write('discontinued: $discontinued, ')
           ..write('notifiedVersion: $notifiedVersion, ')
           ..write('lastCheckedAt: $lastCheckedAt, ')
           ..write('nextCheckAt: $nextCheckAt, ')
@@ -1333,6 +1444,18 @@ class $ProjectPackagesTable extends ProjectPackages
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _lastCheckedAtMeta = const VerificationMeta(
+    'lastCheckedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastCheckedAt =
+      GeneratedColumn<DateTime>(
+        'last_checked_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _nextCheckAtMeta = const VerificationMeta(
     'nextCheckAt',
   );
@@ -1354,6 +1477,7 @@ class $ProjectPackagesTable extends ProjectPackages
     checked,
     pending,
     unavailable,
+    lastCheckedAt,
     nextCheckAt,
   ];
   @override
@@ -1424,6 +1548,15 @@ class $ProjectPackagesTable extends ProjectPackages
         ),
       );
     }
+    if (data.containsKey('last_checked_at')) {
+      context.handle(
+        _lastCheckedAtMeta,
+        lastCheckedAt.isAcceptableOrUnknown(
+          data['last_checked_at']!,
+          _lastCheckedAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('next_check_at')) {
       context.handle(
         _nextCheckAtMeta,
@@ -1474,6 +1607,10 @@ class $ProjectPackagesTable extends ProjectPackages
         DriftSqlType.bool,
         data['${effectivePrefix}unavailable'],
       )!,
+      lastCheckedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_checked_at'],
+      ),
       nextCheckAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}next_check_at'],
@@ -1496,6 +1633,7 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
   final bool checked;
   final bool pending;
   final bool unavailable;
+  final DateTime? lastCheckedAt;
   final DateTime? nextCheckAt;
   const ProjectPackage({
     required this.id,
@@ -1506,6 +1644,7 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
     required this.checked,
     required this.pending,
     required this.unavailable,
+    this.lastCheckedAt,
     this.nextCheckAt,
   });
   @override
@@ -1525,6 +1664,9 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
     map['checked'] = Variable<bool>(checked);
     map['pending'] = Variable<bool>(pending);
     map['unavailable'] = Variable<bool>(unavailable);
+    if (!nullToAbsent || lastCheckedAt != null) {
+      map['last_checked_at'] = Variable<DateTime>(lastCheckedAt);
+    }
     if (!nullToAbsent || nextCheckAt != null) {
       map['next_check_at'] = Variable<DateTime>(nextCheckAt);
     }
@@ -1547,6 +1689,9 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
       checked: Value(checked),
       pending: Value(pending),
       unavailable: Value(unavailable),
+      lastCheckedAt: lastCheckedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastCheckedAt),
       nextCheckAt: nextCheckAt == null && nullToAbsent
           ? const Value.absent()
           : Value(nextCheckAt),
@@ -1567,6 +1712,7 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
       checked: serializer.fromJson<bool>(json['checked']),
       pending: serializer.fromJson<bool>(json['pending']),
       unavailable: serializer.fromJson<bool>(json['unavailable']),
+      lastCheckedAt: serializer.fromJson<DateTime?>(json['lastCheckedAt']),
       nextCheckAt: serializer.fromJson<DateTime?>(json['nextCheckAt']),
     );
   }
@@ -1582,6 +1728,7 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
       'checked': serializer.toJson<bool>(checked),
       'pending': serializer.toJson<bool>(pending),
       'unavailable': serializer.toJson<bool>(unavailable),
+      'lastCheckedAt': serializer.toJson<DateTime?>(lastCheckedAt),
       'nextCheckAt': serializer.toJson<DateTime?>(nextCheckAt),
     };
   }
@@ -1595,6 +1742,7 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
     bool? checked,
     bool? pending,
     bool? unavailable,
+    Value<DateTime?> lastCheckedAt = const Value.absent(),
     Value<DateTime?> nextCheckAt = const Value.absent(),
   }) => ProjectPackage(
     id: id ?? this.id,
@@ -1605,6 +1753,9 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
     checked: checked ?? this.checked,
     pending: pending ?? this.pending,
     unavailable: unavailable ?? this.unavailable,
+    lastCheckedAt: lastCheckedAt.present
+        ? lastCheckedAt.value
+        : this.lastCheckedAt,
     nextCheckAt: nextCheckAt.present ? nextCheckAt.value : this.nextCheckAt,
   );
   ProjectPackage copyWithCompanion(ProjectPackagesCompanion data) {
@@ -1623,6 +1774,9 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
       unavailable: data.unavailable.present
           ? data.unavailable.value
           : this.unavailable,
+      lastCheckedAt: data.lastCheckedAt.present
+          ? data.lastCheckedAt.value
+          : this.lastCheckedAt,
       nextCheckAt: data.nextCheckAt.present
           ? data.nextCheckAt.value
           : this.nextCheckAt,
@@ -1640,6 +1794,7 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
           ..write('checked: $checked, ')
           ..write('pending: $pending, ')
           ..write('unavailable: $unavailable, ')
+          ..write('lastCheckedAt: $lastCheckedAt, ')
           ..write('nextCheckAt: $nextCheckAt')
           ..write(')'))
         .toString();
@@ -1655,6 +1810,7 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
     checked,
     pending,
     unavailable,
+    lastCheckedAt,
     nextCheckAt,
   );
   @override
@@ -1669,6 +1825,7 @@ class ProjectPackage extends DataClass implements Insertable<ProjectPackage> {
           other.checked == this.checked &&
           other.pending == this.pending &&
           other.unavailable == this.unavailable &&
+          other.lastCheckedAt == this.lastCheckedAt &&
           other.nextCheckAt == this.nextCheckAt);
 }
 
@@ -1681,6 +1838,7 @@ class ProjectPackagesCompanion extends UpdateCompanion<ProjectPackage> {
   final Value<bool> checked;
   final Value<bool> pending;
   final Value<bool> unavailable;
+  final Value<DateTime?> lastCheckedAt;
   final Value<DateTime?> nextCheckAt;
   const ProjectPackagesCompanion({
     this.id = const Value.absent(),
@@ -1691,6 +1849,7 @@ class ProjectPackagesCompanion extends UpdateCompanion<ProjectPackage> {
     this.checked = const Value.absent(),
     this.pending = const Value.absent(),
     this.unavailable = const Value.absent(),
+    this.lastCheckedAt = const Value.absent(),
     this.nextCheckAt = const Value.absent(),
   });
   ProjectPackagesCompanion.insert({
@@ -1702,6 +1861,7 @@ class ProjectPackagesCompanion extends UpdateCompanion<ProjectPackage> {
     this.checked = const Value.absent(),
     this.pending = const Value.absent(),
     this.unavailable = const Value.absent(),
+    this.lastCheckedAt = const Value.absent(),
     this.nextCheckAt = const Value.absent(),
   }) : name = Value(name);
   static Insertable<ProjectPackage> custom({
@@ -1713,6 +1873,7 @@ class ProjectPackagesCompanion extends UpdateCompanion<ProjectPackage> {
     Expression<bool>? checked,
     Expression<bool>? pending,
     Expression<bool>? unavailable,
+    Expression<DateTime>? lastCheckedAt,
     Expression<DateTime>? nextCheckAt,
   }) {
     return RawValuesInsertable({
@@ -1724,6 +1885,7 @@ class ProjectPackagesCompanion extends UpdateCompanion<ProjectPackage> {
       if (checked != null) 'checked': checked,
       if (pending != null) 'pending': pending,
       if (unavailable != null) 'unavailable': unavailable,
+      if (lastCheckedAt != null) 'last_checked_at': lastCheckedAt,
       if (nextCheckAt != null) 'next_check_at': nextCheckAt,
     });
   }
@@ -1737,6 +1899,7 @@ class ProjectPackagesCompanion extends UpdateCompanion<ProjectPackage> {
     Value<bool>? checked,
     Value<bool>? pending,
     Value<bool>? unavailable,
+    Value<DateTime?>? lastCheckedAt,
     Value<DateTime?>? nextCheckAt,
   }) {
     return ProjectPackagesCompanion(
@@ -1748,6 +1911,7 @@ class ProjectPackagesCompanion extends UpdateCompanion<ProjectPackage> {
       checked: checked ?? this.checked,
       pending: pending ?? this.pending,
       unavailable: unavailable ?? this.unavailable,
+      lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
       nextCheckAt: nextCheckAt ?? this.nextCheckAt,
     );
   }
@@ -1779,6 +1943,9 @@ class ProjectPackagesCompanion extends UpdateCompanion<ProjectPackage> {
     if (unavailable.present) {
       map['unavailable'] = Variable<bool>(unavailable.value);
     }
+    if (lastCheckedAt.present) {
+      map['last_checked_at'] = Variable<DateTime>(lastCheckedAt.value);
+    }
     if (nextCheckAt.present) {
       map['next_check_at'] = Variable<DateTime>(nextCheckAt.value);
     }
@@ -1796,6 +1963,7 @@ class ProjectPackagesCompanion extends UpdateCompanion<ProjectPackage> {
           ..write('checked: $checked, ')
           ..write('pending: $pending, ')
           ..write('unavailable: $unavailable, ')
+          ..write('lastCheckedAt: $lastCheckedAt, ')
           ..write('nextCheckAt: $nextCheckAt')
           ..write(')'))
         .toString();
@@ -2203,6 +2371,8 @@ typedef $$FavoritesTableCreateCompanionBuilder = FavoritesCompanion Function({
   required String savedVersion,
   required DateTime savedAt,
   Value<String?> latestVersion,
+  Value<DateTime?> publishedAt,
+  Value<bool?> discontinued,
   Value<String?> notifiedVersion,
   Value<DateTime?> lastCheckedAt,
   Value<DateTime?> nextCheckAt,
@@ -2214,6 +2384,8 @@ typedef $$FavoritesTableUpdateCompanionBuilder = FavoritesCompanion Function({
   Value<String> savedVersion,
   Value<DateTime> savedAt,
   Value<String?> latestVersion,
+  Value<DateTime?> publishedAt,
+  Value<bool?> discontinued,
   Value<String?> notifiedVersion,
   Value<DateTime?> lastCheckedAt,
   Value<DateTime?> nextCheckAt,
@@ -2251,6 +2423,16 @@ class $$FavoritesTableFilterComposer
 
   ColumnFilters<String> get latestVersion => $composableBuilder(
     column: $table.latestVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get publishedAt => $composableBuilder(
+    column: $table.publishedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get discontinued => $composableBuilder(
+    column: $table.discontinued,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2309,6 +2491,16 @@ class $$FavoritesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get publishedAt => $composableBuilder(
+    column: $table.publishedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get discontinued => $composableBuilder(
+    column: $table.discontinued,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get notifiedVersion => $composableBuilder(
     column: $table.notifiedVersion,
     builder: (column) => ColumnOrderings(column),
@@ -2355,6 +2547,16 @@ class $$FavoritesTableAnnotationComposer
 
   GeneratedColumn<String> get latestVersion => $composableBuilder(
     column: $table.latestVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get publishedAt => $composableBuilder(
+    column: $table.publishedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get discontinued => $composableBuilder(
+    column: $table.discontinued,
     builder: (column) => column,
   );
 
@@ -2413,6 +2615,8 @@ class $$FavoritesTableTableManager
                 Value<String> savedVersion = const Value.absent(),
                 Value<DateTime> savedAt = const Value.absent(),
                 Value<String?> latestVersion = const Value.absent(),
+                Value<DateTime?> publishedAt = const Value.absent(),
+                Value<bool?> discontinued = const Value.absent(),
                 Value<String?> notifiedVersion = const Value.absent(),
                 Value<DateTime?> lastCheckedAt = const Value.absent(),
                 Value<DateTime?> nextCheckAt = const Value.absent(),
@@ -2423,6 +2627,8 @@ class $$FavoritesTableTableManager
                 savedVersion: savedVersion,
                 savedAt: savedAt,
                 latestVersion: latestVersion,
+                publishedAt: publishedAt,
+                discontinued: discontinued,
                 notifiedVersion: notifiedVersion,
                 lastCheckedAt: lastCheckedAt,
                 nextCheckAt: nextCheckAt,
@@ -2435,6 +2641,8 @@ class $$FavoritesTableTableManager
                 required String savedVersion,
                 required DateTime savedAt,
                 Value<String?> latestVersion = const Value.absent(),
+                Value<DateTime?> publishedAt = const Value.absent(),
+                Value<bool?> discontinued = const Value.absent(),
                 Value<String?> notifiedVersion = const Value.absent(),
                 Value<DateTime?> lastCheckedAt = const Value.absent(),
                 Value<DateTime?> nextCheckAt = const Value.absent(),
@@ -2445,6 +2653,8 @@ class $$FavoritesTableTableManager
                 savedVersion: savedVersion,
                 savedAt: savedAt,
                 latestVersion: latestVersion,
+                publishedAt: publishedAt,
+                discontinued: discontinued,
                 notifiedVersion: notifiedVersion,
                 lastCheckedAt: lastCheckedAt,
                 nextCheckAt: nextCheckAt,
@@ -2878,6 +3088,7 @@ typedef $$ProjectPackagesTableCreateCompanionBuilder =
       Value<bool> checked,
       Value<bool> pending,
       Value<bool> unavailable,
+      Value<DateTime?> lastCheckedAt,
       Value<DateTime?> nextCheckAt,
     });
 typedef $$ProjectPackagesTableUpdateCompanionBuilder =
@@ -2890,6 +3101,7 @@ typedef $$ProjectPackagesTableUpdateCompanionBuilder =
       Value<bool> checked,
       Value<bool> pending,
       Value<bool> unavailable,
+      Value<DateTime?> lastCheckedAt,
       Value<DateTime?> nextCheckAt,
     });
 
@@ -2939,6 +3151,11 @@ class $$ProjectPackagesTableFilterComposer
 
   ColumnFilters<bool> get unavailable => $composableBuilder(
     column: $table.unavailable,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastCheckedAt => $composableBuilder(
+    column: $table.lastCheckedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2997,6 +3214,11 @@ class $$ProjectPackagesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get lastCheckedAt => $composableBuilder(
+    column: $table.lastCheckedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get nextCheckAt => $composableBuilder(
     column: $table.nextCheckAt,
     builder: (column) => ColumnOrderings(column),
@@ -3039,6 +3261,11 @@ class $$ProjectPackagesTableAnnotationComposer
 
   GeneratedColumn<bool> get unavailable => $composableBuilder(
     column: $table.unavailable,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastCheckedAt => $composableBuilder(
+    column: $table.lastCheckedAt,
     builder: (column) => column,
   );
 
@@ -3093,6 +3320,7 @@ class $$ProjectPackagesTableTableManager
                 Value<bool> checked = const Value.absent(),
                 Value<bool> pending = const Value.absent(),
                 Value<bool> unavailable = const Value.absent(),
+                Value<DateTime?> lastCheckedAt = const Value.absent(),
                 Value<DateTime?> nextCheckAt = const Value.absent(),
               }) => ProjectPackagesCompanion(
                 id: id,
@@ -3103,6 +3331,7 @@ class $$ProjectPackagesTableTableManager
                 checked: checked,
                 pending: pending,
                 unavailable: unavailable,
+                lastCheckedAt: lastCheckedAt,
                 nextCheckAt: nextCheckAt,
               ),
           createCompanionCallback:
@@ -3115,6 +3344,7 @@ class $$ProjectPackagesTableTableManager
                 Value<bool> checked = const Value.absent(),
                 Value<bool> pending = const Value.absent(),
                 Value<bool> unavailable = const Value.absent(),
+                Value<DateTime?> lastCheckedAt = const Value.absent(),
                 Value<DateTime?> nextCheckAt = const Value.absent(),
               }) => ProjectPackagesCompanion.insert(
                 id: id,
@@ -3125,6 +3355,7 @@ class $$ProjectPackagesTableTableManager
                 checked: checked,
                 pending: pending,
                 unavailable: unavailable,
+                lastCheckedAt: lastCheckedAt,
                 nextCheckAt: nextCheckAt,
               ),
           withReferenceMapper: (p0) => p0

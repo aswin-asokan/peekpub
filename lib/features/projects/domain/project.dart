@@ -1,4 +1,5 @@
 import 'package:pub_semver/pub_semver.dart';
+import 'package:trelza_peekpub/shared/package_release.dart';
 
 enum DependencySource { pub, hosted, git, path, sdk, workspace, overridden }
 
@@ -6,25 +7,31 @@ final class ProjectDependency {
   ProjectDependency({
     required this.name,
     this.source = DependencySource.pub,
-    this.constraint = '',
-    this.current = '',
+    this.version = '',
     this.dev = false,
     this.manual = false,
   });
 
   final String name;
   final DependencySource source;
-  String constraint;
-  String current;
+  String version;
   bool dev;
   final bool manual;
+
+  bool canMarkUpdated(String? latest) {
+    if (source != DependencySource.pub) return false;
+    return version.isEmpty
+        ? parsePubVersion(latest) != null
+        : projectVersionHasUpdate(version, latest) == true;
+  }
 
   factory ProjectDependency.fromJson(Map<String, dynamic> json) =>
       ProjectDependency(
         name: json['name'] as String,
         source: DependencySource.values.byName(json['source'] as String),
-        constraint: json['constraint'] as String,
-        current: json['current'] as String,
+        version:
+            json['version'] as String? ??
+            _savedVersion(json, 'current', 'constraint'),
         dev: json['dev'] as bool,
         manual: json['manual'] as bool,
       );
@@ -32,8 +39,7 @@ final class ProjectDependency {
   Map<String, Object> toJson() => {
     'name': name,
     'source': source.name,
-    'constraint': constraint,
-    'current': current,
+    'version': version,
     'dev': dev,
     'manual': manual,
   };
@@ -43,8 +49,6 @@ final class ProjectMember {
   ProjectMember({
     this.name = '',
     this.version = '',
-    this.dartRequirement = '',
-    this.flutterRequirement = '',
     this.dartVersion = '',
     this.flutterVersion = '',
     this.usesFlutter = false,
@@ -53,8 +57,6 @@ final class ProjectMember {
 
   String name;
   String version;
-  String dartRequirement;
-  String flutterRequirement;
   String dartVersion;
   String flutterVersion;
   final bool usesFlutter;
@@ -62,7 +64,6 @@ final class ProjectMember {
 
   bool get isFlutter =>
       usesFlutter ||
-      flutterRequirement.isNotEmpty ||
       flutterVersion.isNotEmpty ||
       dependencies.any(
         (entry) =>
@@ -72,10 +73,8 @@ final class ProjectMember {
   factory ProjectMember.fromJson(Map<String, dynamic> json) => ProjectMember(
     name: json['name'] as String,
     version: json['version'] as String,
-    dartRequirement: json['dartRequirement'] as String,
-    flutterRequirement: json['flutterRequirement'] as String,
-    dartVersion: json['dartVersion'] as String,
-    flutterVersion: json['flutterVersion'] as String,
+    dartVersion: _savedVersion(json, 'dartVersion', 'dartRequirement'),
+    flutterVersion: _savedVersion(json, 'flutterVersion', 'flutterRequirement'),
     usesFlutter: json['usesFlutter'] as bool,
     dependencies: (json['dependencies'] as List)
         .map(
@@ -87,8 +86,6 @@ final class ProjectMember {
   Map<String, Object> toJson() => {
     'name': name,
     'version': version,
-    'dartRequirement': dartRequirement,
-    'flutterRequirement': flutterRequirement,
     'dartVersion': dartVersion,
     'flutterVersion': flutterVersion,
     'usesFlutter': usesFlutter,
@@ -97,21 +94,33 @@ final class ProjectMember {
 }
 
 final class ProjectDraft {
-  ProjectDraft({this.name = '', List<ProjectMember>? members})
-    : members = members ?? [ProjectMember()];
+  ProjectDraft({
+    this.name = '',
+    List<ProjectMember>? members,
+    this.importedFromPubspec = false,
+  }) : members = members ?? [ProjectMember()];
 
   String name;
   final List<ProjectMember> members;
+  final bool importedFromPubspec;
 
-  factory ProjectDraft.fromJson(Map<String, dynamic> json) => ProjectDraft(
-    name: json['name'] as String,
-    members: (json['members'] as List)
+  factory ProjectDraft.fromJson(Map<String, dynamic> json) {
+    final members = (json['members'] as List)
         .map((entry) => ProjectMember.fromJson(entry as Map<String, dynamic>))
-        .toList(),
-  );
+        .toList();
+    return ProjectDraft(
+      name: json['name'] as String,
+      members: members,
+      importedFromPubspec:
+          json['importedFromPubspec'] as bool? ??
+          (members.length > 1 ||
+              members.any((member) => member.name.isNotEmpty)),
+    );
+  }
 
   Map<String, Object> toJson() => {
     'name': name,
+    'importedFromPubspec': importedFromPubspec,
     'members': members.map((entry) => entry.toJson()).toList(),
   };
 
@@ -122,19 +131,13 @@ final class ProjectDraft {
       members.every(
         (member) =>
             (members.length == 1 || member.name.isNotEmpty) &&
+            validVersion(member.version) &&
             [
-              member.version,
               member.dartVersion,
               member.flutterVersion,
-            ].every(validVersion) &&
-            [
-              member.dartRequirement,
-              member.flutterRequirement,
             ].every(validConstraint) &&
             member.dependencies.every(
-              (entry) =>
-                  validVersion(entry.current) &&
-                  validConstraint(entry.constraint),
+              (entry) => validConstraint(entry.version),
             ),
       );
 
@@ -145,6 +148,15 @@ final class ProjectDraft {
   };
 }
 
+String _savedVersion(
+  Map<String, dynamic> json,
+  String versionKey,
+  String rangeKey,
+) {
+  final exact = json[versionKey] as String? ?? '';
+  return exact.isNotEmpty ? exact : json[rangeKey] as String? ?? '';
+}
+
 bool validVersion(String value) =>
     value.isEmpty ||
     (value.length <= 256 && _canParse(() => Version.parse(value)));
@@ -152,6 +164,14 @@ bool validVersion(String value) =>
 bool validConstraint(String value) =>
     value.isEmpty ||
     (value.length <= 256 && _canParse(() => VersionConstraint.parse(value)));
+
+bool? projectVersionHasUpdate(String version, String? latest) {
+  final release = parsePubVersion(latest);
+  if (version.isEmpty || release == null || !validConstraint(version)) {
+    return null;
+  }
+  return VersionConstraint.parse(version).allowsAny(VersionRange(max: release));
+}
 
 bool _canParse(void Function() parse) {
   try {

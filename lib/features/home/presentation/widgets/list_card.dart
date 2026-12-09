@@ -14,6 +14,7 @@ class ListCard extends StatelessWidget {
     required this.onPress,
     this.publishedAt,
     this.isDiscontinued = false,
+    this.topPadding = AppStyles.itemGap,
   });
   final String name;
   final String description;
@@ -21,6 +22,7 @@ class ListCard extends StatelessWidget {
   final VoidCallback onPress;
   final DateTime? publishedAt;
   final bool isDiscontinued;
+  final double topPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +36,12 @@ class ListCard extends StatelessWidget {
     return GestureDetector(
       onTap: onPress,
       child: Padding(
-        padding: const EdgeInsets.all(AppStyles.itemGap),
+        padding: EdgeInsets.fromLTRB(
+          AppStyles.itemGap,
+          topPadding,
+          AppStyles.itemGap,
+          AppStyles.itemGap,
+        ),
         child: CustomContainer(
           spacing: AppStyles.itemGap,
           children: [

@@ -36,7 +36,7 @@ void main() {
       database: database,
       readRelease: (_) {
         requested.complete();
-        return release.future;
+        return release.future.then(_metadata);
       },
       logger: logger,
       now: () => now,
@@ -46,7 +46,7 @@ void main() {
     now = now.add(const Duration(minutes: 3));
     final fresh = FavoriteUpdateChecker(
       database: database,
-      readRelease: (_) async => _latest,
+      readRelease: (_) async => _metadata(_latest),
       logger: logger,
       now: () => now,
     );
@@ -75,7 +75,7 @@ void main() {
       final notifications = <int>[];
       FavoriteUpdateChecker checker() => FavoriteUpdateChecker(
         database: database,
-        readRelease: (_) async => _latest,
+        readRelease: (_) async => _metadata(_latest),
         sendSummary: (count) async {
           notifications.add(count);
           return true;
@@ -112,7 +112,7 @@ void main() {
         database: database,
         readRelease: (_) {
           requested.complete();
-          return release.future;
+          return release.future.then(_metadata);
         },
         logger: logger,
         now: () => now,
@@ -142,12 +142,15 @@ void main() {
       addTearDown(database.close);
       await database.addFavorite(_saved('example', now));
       var reads = 0;
+      final publication = DateTime.utc(2024);
       PackageReleaseResult release = _latest;
       final checker = FavoriteUpdateChecker(
         database: database,
         readRelease: (_) async {
           reads++;
-          return release;
+          return release.status == PackageReleaseStatus.found
+              ? (release: release, publishedAt: publication, discontinued: true)
+              : _metadata(release);
         },
         logger: logger,
         now: () => now,
@@ -166,6 +169,9 @@ void main() {
         (await database.loadFavorites()).single.latestVersion,
         _latest.version,
       );
+      final cached = (await database.loadFavorites()).single;
+      expect(cached.publishedAt?.toUtc(), publication);
+      expect(cached.discontinued, isTrue);
 
       now = now.add(const Duration(minutes: 44));
       expect(await checker.check(force: true), FavoriteCheckOutcome.partial);
@@ -194,7 +200,7 @@ void main() {
       var deliveries = 0;
       final checker = FavoriteUpdateChecker(
         database: database,
-        readRelease: (_) async => _latest,
+        readRelease: (_) async => _metadata(_latest),
         sendSummary: (count) async {
           expect(count, 1);
           deliveries++;
@@ -223,3 +229,6 @@ void main() {
 
 SavedPackage _saved(String name, DateTime now) =>
     SavedPackage(name: name, version: '1.0.0+1', savedAt: now);
+
+PackageReleaseMetadata _metadata(PackageReleaseResult release) =>
+    (release: release, publishedAt: null, discontinued: null);

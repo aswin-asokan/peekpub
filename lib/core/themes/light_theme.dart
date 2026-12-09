@@ -10,6 +10,9 @@ final lightmode = ThemeData(
     backgroundColor: _background,
     foregroundColor: _colors.tertiary,
   ),
+  bottomSheetTheme: BottomSheetThemeData(
+    dragHandleColor: _colors.tertiary.withValues(alpha: .48),
+  ),
   textTheme: FontStyles.textTheme(_colors, dark: false),
 );
 

@@ -104,7 +104,7 @@ ProjectDraft parsePubspecs(List<(String, String)> manifests) {
             ProjectDependency(
               name: dependencyName,
               source: source,
-              constraint: _constraint(
+              version: _constraint(
                 declared is Map ? declared['version'] : declared,
               ),
               dev: key == 'dev_dependencies',
@@ -116,8 +116,8 @@ ProjectDraft parsePubspecs(List<(String, String)> manifests) {
         ProjectMember(
           name: name,
           version: _text(data['version']),
-          dartRequirement: _constraint(environment['sdk']),
-          flutterRequirement: _constraint(environment['flutter']),
+          dartVersion: _constraint(environment['sdk']),
+          flutterVersion: _constraint(environment['flutter']),
           usesFlutter: data['flutter'] is Map,
           dependencies: dependencies,
         ),
@@ -128,6 +128,7 @@ ProjectDraft parsePubspecs(List<(String, String)> manifests) {
   }
   final roots = records.where((entry) => entry.$2['workspace'] is List);
   return ProjectDraft(
+    importedFromPubspec: true,
     name: members.length == 1
         ? members.single.name
         : roots.firstOrNull?.$1 ?? '',

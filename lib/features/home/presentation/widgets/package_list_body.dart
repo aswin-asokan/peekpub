@@ -17,6 +17,7 @@ class PackageListBody extends StatelessWidget {
     required this.onRefresh,
     this.onPullRefresh,
     this.isPullRefreshing = false,
+    this.firstCardTopPadding = AppStyles.itemGap,
     required this.onLoadMore,
     required this.onPackageSelected,
   });
@@ -26,6 +27,7 @@ class PackageListBody extends StatelessWidget {
   final VoidCallback onRefresh;
   final Future<void> Function()? onPullRefresh;
   final bool isPullRefreshing;
+  final double firstCardTopPadding;
   final VoidCallback onLoadMore;
   final ValueChanged<PackageInfo> onPackageSelected;
 
@@ -126,6 +128,7 @@ class PackageListBody extends StatelessWidget {
           version: package.latestVersion,
           publishedAt: package.publishedAt,
           isDiscontinued: package.isDiscontinued,
+          topPadding: index == 0 ? firstCardTopPadding : AppStyles.itemGap,
           onPress: () => onPackageSelected(package),
         );
       },

@@ -2,21 +2,23 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pub_semver/pub_semver.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
-import 'package:trelza_peekpub/features/projects/data/project_sdk_service.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/data/pubspec_import.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_editor.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_member_section.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_overview_card.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
-import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
+import 'package:trelza_peekpub/shared/widgets/metadata_badge.dart';
+import 'package:trelza_peekpub/shared/widgets/search_app_bar.dart';
+import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
 typedef RefreshProjectMetadata = Future<FavoriteCheckOutcome> Function({
   required bool force,
@@ -32,31 +34,30 @@ class ProjectsPage extends StatefulWidget {
 }
 
 class _ProjectsPageState extends State<ProjectsPage> {
-  late final _projects = context.read<ProjectsRepository?>()?.watchProjects();
+  late final _repository = context.read<ProjectsRepository?>();
+  late final _projects = _repository?.watchProjects();
+  late final _packages = _repository?.watchPackages();
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
   bool _opening = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
 
   Future<void> _create() async {
     setState(() => _opening = true);
     try {
       final mode = await showModalBottomSheet<_Creation>(
         context: context,
-        builder: (sheet) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.upload_file),
-                title: Text(sheet.loc.projectPubspec),
-                onTap: () => Navigator.pop(sheet, _Creation.pubspec),
-              ),
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: Text(sheet.loc.projectManual),
-                onTap: () => Navigator.pop(sheet, _Creation.manual),
-              ),
-            ],
-          ),
-        ),
+        backgroundColor: context.colorScheme.secondary,
+        showDragHandle: true,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => const _ProjectCreationSheet(),
       );
       if (!mounted || mode == null) return;
       final draft = mode == _Creation.manual
@@ -80,54 +81,207 @@ class _ProjectsPageState extends State<ProjectsPage> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
+    final colors = context.colorScheme;
+    final dark = colors.brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(title: Text(loc.projects)),
+      appBar: SearchAppBar(
+        context: context,
+        search: ToolbarSearchField.local(
+          hint: loc.projectSearch,
+          controller: _search,
+          onChanged: (_) {
+            if (_scroll.hasClients) _scroll.jumpTo(0);
+            setState(() {});
+          },
+        ),
+      ),
       floatingActionButton: _projects == null
           ? null
-          : FloatingActionButton(
-              tooltip: loc.projectNew,
+          : FloatingActionButton.extended(
+              backgroundColor: dark
+                  ? colors.primary
+                  : Color.alphaBlend(
+                      colors.primary.withValues(alpha: .22),
+                      colors.secondary,
+                    ),
+              foregroundColor: dark ? colors.onSurface : colors.tertiary,
               onPressed: _opening ? null : _create,
-              child: const Icon(Icons.add),
+              icon: const Icon(Icons.add),
+              label: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .65,
+                ),
+                child: Text(loc.projectAdd),
+              ),
             ),
       body: AppLayout(
         child: _projects == null
-            ? Center(child: Text(loc.projectEmpty))
+            ? Center(
+                child: Text(
+                  loc.projectEmpty,
+                  style: context.textTheme.bodySmall,
+                ),
+              )
             : StreamBuilder(
                 stream: _projects,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
-                    return Center(child: Text(loc.projectStorageFailed));
+                    return Center(
+                      child: Text(
+                        loc.projectStorageFailed,
+                        style: context.textTheme.bodySmall,
+                      ),
+                    );
                   }
                   final projects = snapshot.data;
                   if (projects == null) return const Loading();
-                  if (projects.isEmpty) {
-                    return Center(child: Text(loc.projectEmpty));
-                  }
-                  return ListView(
-                    padding: const EdgeInsets.only(bottom: 88),
-                    children: [
-                      for (final project in projects)
-                        ListTile(
-                          leading: const Icon(Icons.folder_outlined),
-                          title: Text(project.draft.name),
-                          subtitle: project.draft.members.length < 2
-                              ? null
-                              : Text(
-                                  project.draft.members
-                                      .map((member) => member.name)
-                                      .join(', '),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                          onTap: () => context.pushNamed(
-                            'project',
-                            pathParameters: {'id': '${project.row.id}'},
-                          ),
-                        ),
-                    ],
+                  return StreamBuilder(
+                    stream: _packages,
+                    builder: (context, packages) => _buildProjects(projects, {
+                      for (final release in packages.data ?? <ProjectPackage>[])
+                        release.name: release,
+                    }),
                   );
                 },
               ),
+      ),
+    );
+  }
+
+  Widget _buildProjects(
+    List<SavedProject> projects,
+    Map<String, ProjectPackage> releases,
+  ) {
+    final loc = context.loc;
+    final query = _search.text.trim().toLowerCase();
+    final visible = projects.where((project) {
+      final draft = project.draft;
+      return draft.name.toLowerCase().contains(query) ||
+          draft.members.any(
+            (member) => member.name.toLowerCase().contains(query),
+          );
+    }).toList();
+    return CustomScrollView(
+      controller: _scroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        if (visible.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+                child: Text(
+                  projects.isEmpty ? loc.projectEmpty : loc.projectNoMatches,
+                  textAlign: TextAlign.center,
+                  style: context.textTheme.bodySmall,
+                ),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.only(top: AppStyles.itemGap, bottom: 88),
+            sliver: SliverList.builder(
+              itemCount: visible.length,
+              itemBuilder: (context, index) {
+                final project = visible[index];
+                return Padding(
+                  key: ValueKey(project.row.id),
+                  padding: const EdgeInsets.only(bottom: AppStyles.itemGap),
+                  child: ProjectOverviewCard(
+                    draft: project.draft,
+                    releases: releases,
+                    onOpen: () => context.pushNamed(
+                      'project',
+                      pathParameters: {'id': '${project.row.id}'},
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ProjectCreationSheet extends StatelessWidget {
+  const _ProjectCreationSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.loc;
+    final colors = context.colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final accent = dark ? colors.onPrimary : colors.tertiary;
+    final muted = dark ? colors.onSecondary : colors.onTertiary;
+    final foreground = context.textTheme.bodySmall?.color;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppStyles.rowGap,
+          children: [
+            Text(
+              loc.projectCreationTitle,
+              style: context.textTheme.headlineSmall?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Material(
+              color: Color.alphaBlend(
+                colors.primary.withValues(alpha: .08),
+                colors.secondary,
+              ),
+              borderRadius: BorderRadius.circular(AppStyles.cardRadius),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (final (mode, icon, title, description) in [
+                    (
+                      _Creation.pubspec,
+                      Icons.upload_file,
+                      loc.projectPubspec,
+                      loc.projectPubspecDescription,
+                    ),
+                    (
+                      _Creation.manual,
+                      Icons.edit_outlined,
+                      loc.projectManual,
+                      loc.projectManualDescription,
+                    ),
+                  ]) ...[
+                    if (mode == _Creation.manual)
+                      Divider(height: 1, color: accent.withValues(alpha: .24)),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppStyles.feedbackInset,
+                        vertical: AppStyles.smallGap,
+                      ),
+                      leading: CircleAvatar(
+                        backgroundColor: colors.primary.withValues(alpha: .20),
+                        foregroundColor: accent,
+                        child: Icon(icon),
+                      ),
+                      title: Text(title, style: context.textTheme.titleMedium),
+                      subtitle: Text(
+                        description,
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                      trailing: Icon(Icons.chevron_right, color: accent),
+                      onTap: () => Navigator.pop(context, mode),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -185,10 +339,8 @@ class _ProjectPageState extends State<ProjectPage> {
               if (previous.name.isNotEmpty) replaced.add(previous.name);
               continue;
             }
-            next.dartVersion = previous.dartVersion;
-            next.flutterVersion = previous.flutterVersion;
-            if (next.dartRequirement != previous.dartRequirement ||
-                next.flutterRequirement != previous.flutterRequirement ||
+            if (next.dartVersion != previous.dartVersion ||
+                next.flutterVersion != previous.flutterVersion ||
                 next.version != previous.version) {
               replaced.add(previous.name);
             }
@@ -203,17 +355,17 @@ class _ProjectPageState extends State<ProjectPage> {
               if (dependency.manual && imported == null) {
                 next.dependencies.add(dependency);
               } else if (imported == null ||
-                  imported.constraint != dependency.constraint ||
+                  imported.version != dependency.version ||
                   imported.source != dependency.source) {
                 replaced.add('${previous.name} · ${dependency.name}');
               }
-              if (imported != null) imported.current = dependency.current;
             }
           }
           if (replaced.isEmpty) replaced.add(draft.name);
         }
         await context.pushNamed<int>(
-          'projectEditor',
+          'editProject',
+          pathParameters: {'id': '${project.row.id}'},
           extra: (draft: draft, previous: project, replaced: replaced),
         );
       });
@@ -222,6 +374,7 @@ class _ProjectPageState extends State<ProjectPage> {
     final confirmed = await confirmProjectAction(
       context,
       context.loc.projectRemove,
+      message: context.loc.projectRemoveMessage,
     );
     if (!mounted || !confirmed || widget.id == null) return;
     await _repository.remove(widget.id!);
@@ -248,9 +401,41 @@ class _ProjectPageState extends State<ProjectPage> {
           ?.where((entry) => entry.row.id == widget.id)
           .firstOrNull;
       final loc = context.loc;
+      final colors = context.colorScheme;
+      final foreground = context.textTheme.bodySmall?.color;
+      final memberVersion = project?.draft.members.singleOrNull?.version;
       return Scaffold(
         appBar: AppBar(
-          title: Text(project?.draft.name ?? loc.projects),
+          backgroundColor: colors.secondary,
+          centerTitle: false,
+          titleSpacing: AppStyles.smallGap,
+          toolbarHeight: AppStyles.searchToolbarHeight,
+          scrolledUnderElevation: 0,
+          title: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              spacing: AppStyles.smallGap,
+              children: [
+                Flexible(
+                  child: Text(
+                    project?.draft.name ?? loc.projects,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.titleMedium,
+                  ),
+                ),
+                if (memberVersion != null && memberVersion.isNotEmpty)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: constraints.maxWidth * .42,
+                    ),
+                    child: Tooltip(
+                      message: memberVersion,
+                      child: MetadataBadge(memberVersion, maxLines: 1),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           actions: [
             if (project != null) ...[
               IconButton(
@@ -259,6 +444,7 @@ class _ProjectPageState extends State<ProjectPage> {
                 onPressed: _busy ? null : _refresh,
               ),
               PopupMenuButton<_ProjectAction>(
+                color: colors.secondary,
                 enabled: !_busy,
                 onSelected: (action) => switch (action) {
                   _ProjectAction.edit => _edit(project),
@@ -268,14 +454,23 @@ class _ProjectPageState extends State<ProjectPage> {
                 itemBuilder: (context) => [
                   PopupMenuItem(
                     value: _ProjectAction.edit,
+                    textStyle: context.textTheme.bodyMedium?.copyWith(
+                      color: foreground,
+                    ),
                     child: Text(loc.projectEdit),
                   ),
                   PopupMenuItem(
                     value: _ProjectAction.reimport,
+                    textStyle: context.textTheme.bodyMedium?.copyWith(
+                      color: foreground,
+                    ),
                     child: Text(loc.projectReimport),
                   ),
                   PopupMenuItem(
                     value: _ProjectAction.remove,
+                    textStyle: context.textTheme.bodyMedium?.copyWith(
+                      color: foreground,
+                    ),
                     child: Text(loc.projectRemove),
                   ),
                 ],
@@ -284,50 +479,83 @@ class _ProjectPageState extends State<ProjectPage> {
           ],
         ),
         body: AppLayout(
-          child: project == null
-              ? (snapshot.connectionState == ConnectionState.waiting
-                    ? const Loading()
-                    : Center(
-                        child: Text(
-                          snapshot.hasError
-                              ? loc.projectStorageFailed
-                              : loc.routeNotFound,
-                        ),
-                      ))
-              : Column(
-                  children: [
-                    if (_busy) const LinearProgressIndicator(),
-                    Expanded(
-                      child: StreamBuilder(
-                        stream: _packages,
-                        builder: (context, packages) => StreamBuilder(
-                          stream: _feeds,
-                          builder: (context, feeds) => ListView(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            children: [
-                              if (packages.hasError || feeds.hasError)
-                                Text(loc.projectStorageFailed),
-                              for (final member in project.draft.members)
-                                _MemberSection(
-                                  member: member,
-                                  packages: {
-                                    for (final entry
-                                        in packages.data ?? <ProjectPackage>[])
-                                      entry.name: entry,
-                                  },
-                                  feeds: {
-                                    for (final feed
-                                        in feeds.data ?? <ProjectSdkFeed>[])
-                                      feed.name: feed,
-                                  },
-                                ),
-                            ],
+          child: DeferredRouteBody(
+            builder: (context) => project == null
+                ? (snapshot.connectionState == ConnectionState.waiting
+                      ? const Loading()
+                      : Center(
+                          child: Text(
+                            snapshot.hasError
+                                ? loc.projectStorageFailed
+                                : loc.routeNotFound,
+                            style: context.textTheme.bodySmall,
+                          ),
+                        ))
+                : Column(
+                    children: [
+                      if (_busy) const LinearProgressIndicator(),
+                      Expanded(
+                        child: StreamBuilder(
+                          stream: _packages,
+                          builder: (context, packages) => StreamBuilder(
+                            stream: _feeds,
+                            builder: (context, feeds) => ListView(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              children: [
+                                if (packages.hasError || feeds.hasError)
+                                  Text(
+                                    loc.projectStorageFailed,
+                                    style: context.textTheme.bodySmall,
+                                  ),
+                                for (final member in project.draft.members)
+                                  ProjectMemberSection(
+                                    member: member,
+                                    onPackageSelected: (name) =>
+                                        context.pushNamed(
+                                          'projectPackage',
+                                          pathParameters: {
+                                            'id': '${project.row.id}',
+                                            'packageName': name,
+                                          },
+                                        ),
+                                    showMemberName:
+                                        member.name.isNotEmpty &&
+                                        (project.draft.members.length > 1 ||
+                                            member.name != project.draft.name),
+                                    showMemberVersion:
+                                        project.draft.members.length > 1,
+                                    onMarkUpdated: _busy
+                                        ? null
+                                        : (dependency, latest) => _run(
+                                            () =>
+                                                _repository.markPackageUpdated(
+                                                  project.row,
+                                                  memberName: member.name,
+                                                  packageName: dependency.name,
+                                                  dev: dependency.dev,
+                                                  latest: latest,
+                                                ),
+                                          ),
+                                    packages: {
+                                      for (final entry
+                                          in packages.data ??
+                                              <ProjectPackage>[])
+                                        entry.name: entry,
+                                    },
+                                    feeds: {
+                                      for (final feed
+                                          in feeds.data ?? <ProjectSdkFeed>[])
+                                        feed.name: feed,
+                                    },
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       );
     },
@@ -335,188 +563,6 @@ class _ProjectPageState extends State<ProjectPage> {
 }
 
 enum _ProjectAction { edit, reimport, remove }
-
-class _MemberSection extends StatelessWidget {
-  const _MemberSection({
-    required this.member,
-    required this.packages,
-    required this.feeds,
-  });
-
-  final ProjectMember member;
-  final Map<String, ProjectPackage> packages;
-  final Map<String, ProjectSdkFeed> feeds;
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = context.loc;
-    final flutter = feeds[ProjectSdkService.flutter];
-    final dart = member.isFlutter ? flutter : feeds[ProjectSdkService.dart];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (member.name.isNotEmpty)
-          Text(
-            [
-              member.name,
-              if (member.version.isNotEmpty) member.version,
-            ].join(' · '),
-            style: context.textTheme.titleLarge,
-          ),
-        if (member.isFlutter)
-          _sdkRow(
-            context,
-            'Flutter',
-            member.flutterVersion,
-            member.flutterRequirement,
-            flutter?.version,
-            stale: flutter?.stale ?? false,
-            lowerBoundOnly: true,
-          ),
-        _sdkRow(
-          context,
-          'Dart',
-          member.dartVersion,
-          member.dartRequirement,
-          member.isFlutter ? dart?.bundledDart : dart?.version,
-          stale: dart?.stale ?? false,
-        ),
-        for (final dev in [false, true])
-          if (member.dependencies.any((entry) => entry.dev == dev)) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Text(
-                dev ? loc.projectDevDependencies : loc.projectDependencies,
-                style: context.textTheme.titleMedium,
-              ),
-            ),
-            for (final entry in member.dependencies.where(
-              (entry) => entry.dev == dev,
-            ))
-              _dependencyRow(context, entry, packages[entry.name]),
-          ],
-        const Divider(),
-      ],
-    );
-  }
-
-  Widget _sdkRow(
-    BuildContext context,
-    String sdk,
-    String current,
-    String requirement,
-    String? latest, {
-    required bool stale,
-    bool lowerBoundOnly = false,
-  }) {
-    final loc = context.loc;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(sdk),
-      subtitle: Text(
-        [
-          if (requirement.isNotEmpty) '${loc.projectConstraint} · $requirement',
-          if (current.isEmpty)
-            loc.projectUnknown
-          else
-            '${loc.projectCurrent} · $current',
-          if (latest == null)
-            loc.projectUnavailable
-          else
-            '${loc.projectLatest} · $latest',
-          if (latest != null && requirement.isNotEmpty)
-            _requirementMatches(
-                  requirement,
-                  latest,
-                  lowerBoundOnly: lowerBoundOnly,
-                )
-                ? loc.projectFits
-                : loc.projectOutside,
-          if (latest != null &&
-              current.isNotEmpty &&
-              isNewerPubVersion(latest, current))
-            loc.projectNewer,
-          if (stale) loc.projectStale,
-        ].join('\n'),
-      ),
-    );
-  }
-
-  Widget _dependencyRow(
-    BuildContext context,
-    ProjectDependency entry,
-    ProjectPackage? release,
-  ) {
-    final loc = context.loc;
-    final pub = entry.source == DependencySource.pub;
-    final latest = release?.latest;
-    final date = release?.publishedAt;
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final lines = [
-      if (entry.constraint.isNotEmpty)
-        '${loc.projectConstraint} · ${entry.constraint}',
-      if (entry.current.isNotEmpty) '${loc.projectCurrent} · ${entry.current}',
-      if (!pub)
-        switch (entry.source) {
-          DependencySource.git => 'Git',
-          DependencySource.sdk => 'SDK',
-          DependencySource.path => loc.projectSourcePath,
-          DependencySource.hosted => loc.projectSourceHosted,
-          DependencySource.workspace => loc.projectSourceWorkspace,
-          DependencySource.overridden => loc.projectSourceOverride,
-          DependencySource.pub => '',
-        }
-      else ...[
-        if (release == null || !release.checked)
-          release?.unavailable == true
-              ? loc.projectUnavailable
-              : loc.projectWaiting,
-        if (latest != null) '${loc.projectLatest} · $latest',
-        if (latest != null && entry.constraint.isNotEmpty)
-          _requirementMatches(entry.constraint, latest)
-              ? loc.projectFits
-              : loc.projectOutside,
-        if (latest != null &&
-            entry.current.isNotEmpty &&
-            isNewerPubVersion(latest, entry.current))
-          loc.projectNewer,
-        if (release?.discontinued == true) loc.projectDiscontinued,
-        if (date != null)
-          '${loc.projectReleaseDate} · ${DateFormat.yMMMd(locale).format(date.toLocal())}',
-        if (release?.checked == true && release?.unavailable == true)
-          loc.projectStale,
-      ],
-    ];
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(entry.name),
-      subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
-      trailing: pub ? const Icon(Icons.chevron_right) : null,
-      onTap: pub
-          ? () => context.pushNamed(
-              'package',
-              pathParameters: {'packageName': entry.name},
-            )
-          : null,
-    );
-  }
-}
-
-bool _requirementMatches(
-  String requirement,
-  String value, {
-  bool lowerBoundOnly = false,
-}) {
-  final constraint = VersionConstraint.parse(requirement);
-  final version = Version.parse(value);
-  if (lowerBoundOnly && constraint is VersionRange) {
-    return VersionRange(
-      min: constraint.min,
-      includeMin: constraint.includeMin,
-    ).allows(version);
-  }
-  return constraint.allows(version);
-}
 
 Future<ProjectDraft?> _readPubspecs(BuildContext context) async {
   final logger = context.read<AppLogger?>();

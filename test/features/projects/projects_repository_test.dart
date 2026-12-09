@@ -29,6 +29,37 @@ void main() {
     await logger.flush();
   });
 
+  test('loads previously saved version fields as one editable value', () {
+    final member = ProjectMember.fromJson({
+      'name': 'client',
+      'version': '',
+      'usesFlutter': true,
+      'dartVersion': '',
+      'dartRequirement': '^3.6.0',
+      'flutterVersion': '3.29.0',
+      'flutterRequirement': '>=3.22.0',
+      'dependencies': [
+        {
+          'name': 'http',
+          'source': 'pub',
+          'constraint': '^1.0.0',
+          'current': '1.3.0',
+          'dev': false,
+          'manual': false,
+        },
+      ],
+    });
+
+    expect(member.dartVersion, '^3.6.0');
+    expect(member.flutterVersion, '3.29.0');
+    expect(member.dependencies.single.version, '1.3.0');
+    member.dartVersion = '';
+    member.dependencies.single.version = '';
+    final restored = ProjectMember.fromJson(member.toJson());
+    expect(restored.dartVersion, isEmpty);
+    expect(restored.dependencies.single.version, isEmpty);
+  });
+
   test(
     'upgrades version one storage and preserves Favorites settings',
     () async {
@@ -64,6 +95,52 @@ void main() {
         (await upgraded.loadProjects()).single.draft.name,
         'After migration',
       );
+    },
+  );
+
+  test(
+    'upgrades version two project releases without inventing check dates',
+    () async {
+      final legacy = FavoritesDatabase(
+        NativeDatabase.memory(
+          setup: (sqlite) {
+            sqlite.execute('''
+            CREATE TABLE favorites (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE,
+              saved_version TEXT NOT NULL, saved_at INTEGER NOT NULL,
+              latest_version TEXT, notified_version TEXT, last_checked_at INTEGER,
+              next_check_at INTEGER, failures INTEGER NOT NULL DEFAULT 0
+            );
+            INSERT INTO favorites (name, saved_version, saved_at, latest_version, next_check_at, failures)
+              VALUES ('http', '1.0.0', 0, '2.0.0', 100, 0),
+                     ('retry', '1.0.0', 0, NULL, 200, 1);
+            CREATE TABLE project_packages (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE,
+              latest TEXT, published_at INTEGER, discontinued INTEGER,
+              checked INTEGER NOT NULL DEFAULT 0,
+              pending INTEGER NOT NULL DEFAULT 0,
+              unavailable INTEGER NOT NULL DEFAULT 0, next_check_at INTEGER
+            );
+            INSERT INTO project_packages (name, latest, checked)
+              VALUES ('http', '1.0.0', 1);
+            PRAGMA user_version = 2;
+          ''');
+          },
+        ),
+      );
+      addTearDown(legacy.close);
+      final releases = await ProjectsRepository(
+        legacy,
+        logger,
+      ).watchPackages().first;
+      expect(releases.single.latest, '1.0.0');
+      expect(releases.single.lastCheckedAt, isNull);
+      final favorites = await legacy.loadFavorites();
+      expect(favorites.first.latestVersion, '2.0.0');
+      expect(favorites.first.publishedAt, isNull);
+      expect(favorites.first.discontinued, isNull);
+      expect(favorites.first.nextCheckAt, isNull);
+      expect(favorites.last.nextCheckAt?.millisecondsSinceEpoch, 200000);
     },
   );
 
@@ -112,14 +189,14 @@ resolution: workspace
     expect(draft.name, 'work');
     final client = draft.members[1];
     expect(client.isFlutter, isTrue);
-    expect(client.dartRequirement, '^3.7.0');
+    expect(client.dartVersion, '^3.7.0');
     expect(client.dependencies.map((entry) => entry.source), [
       DependencySource.workspace,
       DependencySource.pub,
       DependencySource.hosted,
       DependencySource.path,
     ]);
-    expect(client.dependencies[1].constraint, '1.3.0');
+    expect(client.dependencies[1].version, '1.3.0');
     expect(client.dependencies.last.dev, isTrue);
     expect(draft.publicPackages, {'http'});
     expect(
@@ -130,58 +207,6 @@ resolution: workspace
       throwsA(isA<PubspecImportException>()),
     );
   });
-
-  test(
-    'adds to selected members atomically and preserves existing version',
-    () async {
-      final first = await repository.save(
-        ProjectDraft(
-          name: 'One',
-          members: [
-            ProjectMember(name: 'primary'),
-            ProjectMember(
-              name: 'secondary',
-              dependencies: [
-                ProjectDependency(name: 'http', manual: true, current: '1.0.0'),
-              ],
-            ),
-          ],
-        ),
-      );
-      final second = await repository.save(ProjectDraft(name: 'Two'));
-      final entries = [
-        (id: first, member: 'secondary'),
-        (id: second, member: ''),
-      ];
-      await repository.addToProjects('http', entries);
-      await repository.addToProjects('http', entries);
-      final saved = await repository.loadProjects();
-      expect(saved[0].draft.members.first.dependencies, isEmpty);
-      expect(saved[0].draft.members.last.dependencies.single.current, '1.0.0');
-      expect(
-        saved[1].draft.members.single.dependencies.single.current,
-        isEmpty,
-      );
-      expect(await repository.watchPackages().first, hasLength(1));
-
-      await expectLater(
-        repository.addToProjects('yaml', [
-          (id: first, member: 'primary'),
-          (id: second, member: 'missing'),
-        ]),
-        throwsStateError,
-      );
-      expect(
-        (await repository.loadProjects())
-            .first
-            .draft
-            .members
-            .first
-            .dependencies,
-        isEmpty,
-      );
-    },
-  );
 
   test('a rootless workspace queues only public dependencies', () async {
     final draft = parsePubspecs(const [
@@ -270,12 +295,64 @@ dependency_overrides:
   );
 
   test(
+    'adds to selected members atomically and preserves existing version',
+    () async {
+      final first = await repository.save(
+        ProjectDraft(
+          name: 'One',
+          members: [
+            ProjectMember(name: 'primary'),
+            ProjectMember(
+              name: 'secondary',
+              dependencies: [
+                ProjectDependency(name: 'http', manual: true, version: '1.0.0'),
+              ],
+            ),
+          ],
+        ),
+      );
+      final second = await repository.save(ProjectDraft(name: 'Two'));
+      final entries = [
+        (id: first, member: 'secondary'),
+        (id: second, member: ''),
+      ];
+      await repository.addToProjects('http', entries);
+      await repository.addToProjects('http', entries);
+      final saved = await repository.loadProjects();
+      expect(saved[0].draft.members.first.dependencies, isEmpty);
+      expect(saved[0].draft.members.last.dependencies.single.version, '1.0.0');
+      expect(
+        saved[1].draft.members.single.dependencies.single.version,
+        isEmpty,
+      );
+      expect(await repository.watchPackages().first, hasLength(1));
+
+      await expectLater(
+        repository.addToProjects('yaml', [
+          (id: first, member: 'primary'),
+          (id: second, member: 'missing'),
+        ]),
+        throwsStateError,
+      );
+      expect(
+        (await repository.loadProjects())
+            .first
+            .draft
+            .members
+            .first
+            .dependencies,
+        isEmpty,
+      );
+    },
+  );
+
+  test(
     'keeps replaced members and packages safe from in-flight results',
     () async {
       final first = await repository.save(ProjectDraft(name: 'Previous'));
       await repository.addToProjects('http', [(id: first, member: '')]);
       final started = Completer<void>();
-      final response = Completer<ProjectReleaseResult>();
+      final response = Completer<PackageReleaseMetadata>();
       final checker = ProjectChecker(database, (_) {
         started.complete();
         return response.future;
@@ -350,7 +427,7 @@ dependency_overrides:
   );
 }
 
-ProjectReleaseResult _release(String version, bool discontinued) => (
+PackageReleaseMetadata _release(String version, bool discontinued) => (
   release: (
     status: PackageReleaseStatus.found,
     version: version,

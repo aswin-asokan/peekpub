@@ -37,6 +37,7 @@ void main() {
       'https://pub.dev/documentation/a%2Fb/latest/',
     );
     expect(details.githubLink, 'https://example.com/source');
+    expect(details.stableRelease, isNull);
     expect(details.publishedAt, DateTime.utc(2025));
     expect(details.isDiscontinued, isTrue);
     expect(details.sdkVersion, '^3.14.2');
@@ -56,6 +57,7 @@ void main() {
     final details = (await PubDevService(client).fetchPackageInfo('example'))!;
     expect(details.publishedAt, isNull);
     expect(details.version, '1.2.3');
+    expect(details.stableRelease?.version, '1.2.3');
   });
 
   test('detail service reports an unavailable package', () async {
@@ -70,11 +72,12 @@ void main() {
       expect(request.url.path, '/api/packages/example');
       return http.Response(
         jsonEncode({
+          'isDiscontinued': true,
           'latest': {'version': '3.0.0-beta.1'},
           'versions': [
             {'version': '3.0.0-beta.1'},
             {'version': '2.0.0', 'retracted': true},
-            {'version': '1.5.0+10'},
+            {'version': '1.5.0+10', 'published': '2024-01-01'},
             {'version': '1.5.0+2'},
             {'version': 'invalid'},
           ],
@@ -84,9 +87,18 @@ void main() {
     });
     addTearDown(client.close);
 
-    final release = await PubDevService(client).fetchStableRelease('example');
-    expect(release.status, PackageReleaseStatus.found);
-    expect(release.version, '1.5.0+10');
+    final service = PubDevService(client);
+    final details = (await service.fetchPackageInfo('example'))!;
+    expect(details.version, '3.0.0-beta.1');
+    expect(details.stableRelease?.version, '1.5.0+10');
+    expect(details.stableRelease?.publishedAt, DateTime.utc(2024));
+    expect(details.stableRelease?.discontinued, isTrue);
+
+    final metadata = await service.fetchReleaseMetadata('example');
+    expect(metadata.release.status, PackageReleaseStatus.found);
+    expect(metadata.release.version, '1.5.0+10');
+    expect(metadata.publishedAt, DateTime.utc(2024));
+    expect(metadata.discontinued, isTrue);
   });
 
   test(
@@ -106,14 +118,15 @@ void main() {
       addTearDown(client.close);
       final service = PubDevService(client);
       expect(
-        (await service.fetchStableRelease('missing')).status,
+        (await service.fetchReleaseMetadata('missing')).release.status,
         PackageReleaseStatus.missing,
       );
       expect(
-        (await service.fetchStableRelease('invalid')).status,
+        (await service.fetchReleaseMetadata('invalid')).release.status,
         PackageReleaseStatus.malformed,
       );
-      final throttled = await service.fetchStableRelease('throttled');
+      final throttled = (await service.fetchReleaseMetadata('throttled'))
+          .release;
       expect(throttled.status, PackageReleaseStatus.retry);
       expect(throttled.retryAt, isNotNull);
     },

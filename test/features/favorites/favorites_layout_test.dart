@@ -14,6 +14,8 @@ import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.d
 import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
 import 'package:trelza_peekpub/features/settings/data/app_data_transfer.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
+import 'package:trelza_peekpub/shared/ui/search_toolbar_style.dart';
+import 'package:trelza_peekpub/shared/ui/update_status_colors.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 
 import 'fake_log_store.dart';
@@ -35,9 +37,13 @@ void main() {
             FavoriteUpdateChecker(
               database: database,
               readRelease: (_) async => (
-                status: PackageReleaseStatus.found,
-                version: '10.0.0',
-                retryAt: null,
+                release: (
+                  status: PackageReleaseStatus.found,
+                  version: '10.0.0',
+                  retryAt: null,
+                ),
+                publishedAt: DateTime.utc(2024),
+                discontinued: false,
               ),
               logger: logger,
             ),
@@ -51,7 +57,15 @@ void main() {
               savedAt: DateTime.utc(2026, 12, 7),
             ),
           );
+          final exerciseFilters =
+              locale.languageCode == 'en' && theme == ThemeMode.light;
+          if (exerciseFilters) {
+            await favorites.add('current_package', '10.0.0');
+          }
           await favorites.check();
+          if (exerciseFilters) {
+            await favorites.add('unchecked_package', '1.0.0');
+          }
 
           final loc = lookupAppLocalizations(locale);
           final router = createAppRouter(initialLocation: '/favorites');
@@ -89,19 +103,55 @@ void main() {
           );
           await tester.pumpAndSettle();
 
+          final appBar = find.byType(AppBar);
+          final searchField = find.descendant(
+            of: appBar,
+            matching: find.byType(TextField),
+          );
+          final searchInput = tester.widget<TextField>(searchField);
+          expect(searchInput.decoration?.hintText, loc.favoriteSearch);
+          expect(searchInput.textAlign, TextAlign.center);
           expect(
-            find.text(loc.favoriteSavedVersion('9.9.9+123456')),
-            findsOneWidget,
+            find.descendant(of: appBar, matching: find.byType(ChoiceChip)),
+            findsNWidgets(3),
           );
-          expect(find.text(loc.favoriteUpdateAvailable), findsOneWidget);
-          final savedVersion = find.text(
-            loc.favoriteSavedVersion('9.9.9+123456'),
+          expect(find.text('v9.9.9+123456 \u2192 v10.0.0'), findsOneWidget);
+          final updateLabel = find.text(loc.packageUpdateAvailable);
+          final statusContext = tester.element(updateLabel);
+          final scheme = Theme.of(statusContext).colorScheme;
+          final updatePalette = UpdateStatus.updateAvailable.colorsFor(scheme);
+          expect(
+            tester.widget<Text>(updateLabel).style?.color,
+            updatePalette.foreground,
           );
+          for (final label in [loc.packageUpToDate, loc.updatesAvailable]) {
+            final chip = tester.widget<ChoiceChip>(
+              find.widgetWithText(ChoiceChip, label),
+            );
+            expect(
+              chip.selectedColor,
+              SearchToolbarStyle.foreground(statusContext),
+            );
+            expect(
+              chip.backgroundColor,
+              SearchToolbarStyle.background(statusContext),
+            );
+            expect(chip.side, BorderSide.none);
+          }
+          final savedVersion = find.text('v9.9.9+123456 \u2192 v10.0.0');
           final favoriteCard = find.ancestor(
             of: savedVersion,
-            matching: find.byType(CustomContainer),
+            matching: find.byType(InkWell),
+          );
+          expect(
+            find.descendant(
+              of: favoriteCard,
+              matching: find.text(loc.lowMaintenance),
+            ),
+            findsOneWidget,
           );
           final compactFavorite = tester.getRect(favoriteCard);
+          expect(compactFavorite.top, tester.getBottomLeft(appBar).dy);
           expect(
             tester.widget<Text>(savedVersion).style!.color,
             theme == ThemeMode.light ? Colors.black : Colors.white,
@@ -133,7 +183,7 @@ void main() {
             matching: find.byType(CustomContainer),
           );
           final compactSettings = tester.getRect(settingsCard);
-          expect(compactSettings.topLeft, compactFavorite.topLeft);
+          expect(compactSettings.left, compactFavorite.left);
           expect(compactSettings.width, compactFavorite.width);
 
           final notification = find.text(loc.favoriteNotificationSetting);
@@ -148,7 +198,7 @@ void main() {
           expect(find.text(loc.exportData), findsOneWidget);
           expect(tester.takeException(), isNull);
 
-          if (locale.languageCode == 'en' && theme == ThemeMode.light) {
+          if (exerciseFilters) {
             await tester.binding.setSurfaceSize(const Size(1440, 800));
             await tester.pumpAndSettle();
             final wideSettings = tester.getRect(settingsCard);
@@ -157,6 +207,44 @@ void main() {
             final wideFavorite = tester.getRect(favoriteCard);
             expect(wideSettings.left, wideFavorite.left);
             expect(wideSettings.right, wideFavorite.right);
+
+            final search = find.byType(TextField);
+            final current = find.widgetWithText(
+              ChoiceChip,
+              loc.packageUpToDate,
+            );
+            final updates = find.widgetWithText(
+              ChoiceChip,
+              loc.updatesAvailable,
+            );
+            final all = find.widgetWithText(
+              ChoiceChip,
+              loc.favoriteFilterAll(3),
+            );
+            expect(all, findsOneWidget);
+
+            await tester.tap(current);
+            await tester.pumpAndSettle();
+            expect(find.text('current_package'), findsOneWidget);
+            expect(find.text('unchecked_package'), findsNothing);
+            expect(savedVersion, findsNothing);
+
+            await tester.enterText(search, ' EXAMPLE ');
+            await tester.pumpAndSettle();
+            expect(find.text(loc.favoriteNoMatches), findsOneWidget);
+
+            await tester.tap(updates);
+            await tester.pumpAndSettle();
+            expect(savedVersion, findsOneWidget);
+            expect(find.text('current_package'), findsNothing);
+
+            await tester.tap(find.byTooltip(loc.clearSearch));
+            await tester.pumpAndSettle();
+            await tester.tap(all);
+            await tester.pumpAndSettle();
+            await tester.enterText(search, 'unchecked');
+            await tester.pumpAndSettle();
+            expect(find.text('unchecked_package'), findsOneWidget);
           }
         },
       );

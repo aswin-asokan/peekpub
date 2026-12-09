@@ -8,7 +8,7 @@ class ProjectChecker {
   ProjectChecker(this._database, this._read, this._logger, {this.sendSummary});
 
   final FavoritesDatabase _database;
-  final Future<ProjectReleaseResult> Function(String) _read;
+  final Future<PackageReleaseMetadata> Function(String) _read;
   final AppLogger _logger;
   final Future<bool> Function(int)? sendSummary;
 
@@ -59,9 +59,8 @@ class ProjectChecker {
             release.status == PackageReleaseStatus.malformed;
         final found = release.status == PackageReleaseStatus.found;
         partial |= !found;
-        final later = DateTime.now().toUtc().add(
-          Duration(minutes: retry ? 15 : 24 * 60),
-        );
+        final checkedAt = DateTime.now().toUtc();
+        final later = checkedAt.add(Duration(minutes: retry ? 15 : 24 * 60));
         final retryAt = release.retryAt;
         if (retryAt != null && retryAt.isAfter(DateTime.now())) {
           final current = await _database.throttledUntil();
@@ -99,6 +98,7 @@ class ProjectChecker {
                     : Value(result.publishedAt),
                 pending: Value(pending),
                 unavailable: Value(!found),
+                lastCheckedAt: found ? Value(checkedAt) : const Value.absent(),
                 nextCheckAt: Value(
                   retryAt != null && retryAt.isAfter(later) ? retryAt : later,
                 ),

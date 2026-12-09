@@ -8,7 +8,7 @@ import 'package:trelza_peekpub/shared/package_release.dart';
 
 enum FavoriteCheckOutcome { complete, partial, busy, failed }
 
-typedef ReadStableRelease = Future<PackageReleaseResult> Function(
+typedef ReadStableRelease = Future<PackageReleaseMetadata> Function(
   String package,
 );
 typedef SendFavoriteSummary = Future<bool> Function(int count);
@@ -23,7 +23,6 @@ final class FavoriteUpdateChecker {
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
-  static const _daily = Duration(days: 1);
   static const _claimDuration = Duration(minutes: 2);
   static const _requestConcurrency = 3;
 
@@ -100,8 +99,9 @@ final class FavoriteUpdateChecker {
             ),
           );
           DateTime? deferUntil;
-          for (final (favorite, result) in results) {
-            await _saveResult(favorite, result, claim);
+          for (final (favorite, metadata) in results) {
+            final result = metadata.release;
+            await _saveResult(favorite, metadata, claim);
             if (result.status != PackageReleaseStatus.found) partial = true;
             final retryAt = result.retryAt;
             if (retryAt != null &&
@@ -140,9 +140,10 @@ final class FavoriteUpdateChecker {
 
   Future<void> _saveResult(
     Favorite favorite,
-    PackageReleaseResult result,
+    PackageReleaseMetadata metadata,
     int claim,
   ) {
+    final result = metadata.release;
     final now = _now().toUtc();
     final failed = switch (result.status) {
       PackageReleaseStatus.retry || PackageReleaseStatus.malformed => true,
@@ -150,13 +151,24 @@ final class FavoriteUpdateChecker {
     };
     final failures = failed ? math.min(favorite.failures + 1, 8) : 0;
     final next = now.add(
-      failed ? Duration(minutes: 5 * (1 << (failures - 1))) : _daily,
+      failed
+          ? Duration(minutes: 5 * (1 << (failures - 1)))
+          : favoriteReleaseCheckInterval,
     );
     final requested = result.retryAt;
     return _database.updateCheckResult(
       favorite.id,
       FavoritesCompanion(
         latestVersion: failed ? const Value.absent() : Value(result.version),
+        publishedAt: failed
+            ? const Value.absent()
+            : Value(metadata.publishedAt),
+        discontinued: switch (result.status) {
+          PackageReleaseStatus.missing => const Value(null),
+          PackageReleaseStatus.found when metadata.discontinued != null =>
+            Value(metadata.discontinued),
+          _ => const Value.absent(),
+        },
         lastCheckedAt: Value(now),
         nextCheckAt: Value(
           requested != null && requested.isAfter(next) ? requested : next,
