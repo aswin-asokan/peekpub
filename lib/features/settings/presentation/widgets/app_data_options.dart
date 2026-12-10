@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
+import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
 import 'package:trelza_peekpub/features/settings/data/app_data_transfer.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_options.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
@@ -43,10 +45,18 @@ class _AppDataOptionsState extends State<AppDataOptions> {
     if (_busy) return;
     setState(() => _busy = true);
     final favorites = widget.favorites;
+    final refreshProjects = context.read<RefreshProjectMetadata?>();
     final result = await widget.transfer.importData(context.loc.importData);
-    if (result.status == DataTransferStatus.done && !favorites.isClosed) {
-      await favorites.reload();
-      if (result.added > 0 && !favorites.isClosed) unawaited(favorites.check());
+    if (result.status == DataTransferStatus.done) {
+      if (!favorites.isClosed) {
+        await favorites.reload();
+        if (result.added > 0 && !favorites.isClosed) {
+          unawaited(favorites.check());
+        }
+      }
+      if (result.added > 0 && refreshProjects != null) {
+        unawaited(refreshProjects(force: false));
+      }
     }
     if (!mounted) return;
     setState(() => _busy = false);

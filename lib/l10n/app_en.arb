@@ -174,14 +174,14 @@
       }
     }
   },
-  "importData": "Import Favorites",
-  "exportData": "Export Favorites",
+  "importData": "Import Data",
+  "exportData": "Export Data",
   "dataExported": "Data exported.",
   "dataDownloadStarted": "Data download started.",
   "dataExportFailed": "Could not export data.",
   "dataImportFailed": "Could not import data.",
   "dataInvalid": "This file is too large or is not a supported PeekPub backup.",
-  "dataImported": "Favorites imported. Added: {added}. Already saved: {skipped}.",
+  "dataImported": "Data imported. Added: {added}. Already saved: {skipped}.",
   "@dataImported": {
     "placeholders": {
       "added": {

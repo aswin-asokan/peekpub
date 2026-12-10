@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
+import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
+import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
 
 enum DataTransferStatus { done, downloadStarted, cancelled, invalid, failed }
@@ -17,16 +19,18 @@ typedef DataImportResult = ({
 });
 
 final class AppDataTransfer {
-  const AppDataTransfer(
+  AppDataTransfer(
     this._database,
     this._logger, {
+    ProjectsRepository? projects,
     this._useBrowserDownloads = kIsWeb,
-  });
+  }) : _projects = projects ?? ProjectsRepository(_database, _logger);
 
   static const _format = 'peekpub-data';
-  static const _version = 1;
+  static const _version = 2;
   static const _maximumSize = 4 * 1024 * 1024;
   final FavoritesDatabase _database;
+  final ProjectsRepository _projects;
   final AppLogger _logger;
   final bool _useBrowserDownloads;
 
@@ -34,6 +38,7 @@ final class AppDataTransfer {
     _logger.record(LogEvent.dataExport, LogOutcome.started);
     try {
       final favorites = await _database.loadFavorites();
+      final projects = await _projects.loadProjects();
       final bytes = utf8.encode(
         jsonEncode({
           'format': _format,
@@ -46,6 +51,7 @@ final class AppDataTransfer {
                 'savedAt': favorite.savedAt.toUtc().toIso8601String(),
               },
           ],
+          'projects': [for (final project in projects) project.draft.toJson()],
         }),
       );
       if (bytes.length > _maximumSize) {
@@ -91,12 +97,21 @@ final class AppDataTransfer {
         }
         bytes.add(chunk);
       }
-      final favorites = _parseBackup(utf8.decode(bytes.takeBytes()));
-      final added = await _database.mergeFavorites(favorites);
+      final backup = _parseBackup(utf8.decode(bytes.takeBytes()));
+      final (
+        favoritesAdded,
+        projectsAdded,
+      ) = await _database.transaction(() async {
+        final favoritesAdded = await _database.mergeFavorites(backup.favorites);
+        final projectsAdded = await _projects.mergeProjects(backup.projects);
+        return (favoritesAdded, projectsAdded);
+      });
+      final total = backup.favorites.length + backup.projects.length;
+      final added = favoritesAdded + projectsAdded;
       return _importResult(
         DataTransferStatus.done,
         added: added,
-        skipped: favorites.length - added,
+        skipped: total - added,
       );
     } on FormatException {
       return _importResult(DataTransferStatus.invalid);
@@ -105,13 +120,16 @@ final class AppDataTransfer {
     }
   }
 
-  List<SavedPackage> _parseBackup(String content) {
+  ({List<SavedPackage> favorites, List<ProjectDraft> projects}) _parseBackup(
+    String content,
+  ) {
     final value = jsonDecode(content);
     if (value is! Map ||
         value['format'] != _format ||
         value['schemaVersion'] is! int ||
-        value['schemaVersion'] != _version ||
-        value['favorites'] is! List) {
+        (value['schemaVersion'] != 1 && value['schemaVersion'] != _version) ||
+        value['favorites'] is! List ||
+        (value['schemaVersion'] == _version && value['projects'] is! List)) {
       throw const FormatException('Unrecognized PeekPub backup');
     }
     final names = <String>{};
@@ -134,7 +152,26 @@ final class AppDataTransfer {
       }
       favorites.add(SavedPackage(name: name, version: version, savedAt: date));
     }
-    return favorites;
+    final rawProjects = value['schemaVersion'] == 1
+        ? const <Object?>[]
+        : value['projects'] as List;
+    final projects = <ProjectDraft>[
+      for (final entry in rawProjects) _parseProject(entry),
+    ];
+    return (favorites: favorites, projects: projects);
+  }
+
+  ProjectDraft _parseProject(Object? entry) {
+    if (entry is! Map) throw const FormatException('Invalid project entry');
+    try {
+      final draft = ProjectDraft.fromJson(Map<String, dynamic>.from(entry));
+      if (!draft.isValid) throw const FormatException('Invalid project entry');
+      return draft;
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException('Invalid project entry');
+    }
   }
 
   DataImportResult _importResult(

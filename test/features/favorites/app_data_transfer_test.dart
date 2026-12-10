@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
+import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
+import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/features/settings/data/app_data_transfer.dart';
 
 import 'fake_log_store.dart';
@@ -35,21 +37,50 @@ void main() {
           SavedPackage(name: name, version: '1.2.3', savedAt: savedAt),
         );
       }
+      final projects = ProjectsRepository(database, logger);
+      final sharedProject = ProjectDraft(
+        name: 'Shared App',
+        members: [
+          ProjectMember(
+            name: 'shared_app',
+            version: '1.0.0',
+            dependencies: [ProjectDependency(name: 'http', version: '^1.2.0')],
+          ),
+        ],
+      );
+      final newProject = ProjectDraft(
+        name: 'New App',
+        members: [
+          ProjectMember(
+            name: 'new_app',
+            version: '0.1.0',
+            dependencies: [ProjectDependency(name: 'bloc', version: '^9.0.0')],
+          ),
+        ],
+      );
+      await projects.save(sharedProject);
+      await projects.save(newProject);
       await database.setNotificationsEnabled(true);
       picker.destination = Uri.file('/tmp/peekpub-data.json');
       expect(
-        await AppDataTransfer(database, logger).exportData('Export data'),
+        await AppDataTransfer(
+          database,
+          logger,
+          projects: projects,
+        ).exportData('Export data'),
         DataTransferStatus.done,
       );
       expect(picker.fileName, 'peekpub-data.json');
       final exported = jsonDecode(utf8.decode(picker.exported!)) as Map;
       expect(
         exported.keys,
-        unorderedEquals(['format', 'schemaVersion', 'favorites']),
+        unorderedEquals(['format', 'schemaVersion', 'favorites', 'projects']),
       );
+      expect(exported['schemaVersion'], 2);
 
       final other = FavoritesDatabase(NativeDatabase.memory());
       addTearDown(other.close);
+      final otherProjects = ProjectsRepository(other, logger);
       await other.addFavorite(
         SavedPackage(
           name: 'shared_package',
@@ -57,27 +88,65 @@ void main() {
           savedAt: savedAt,
         ),
       );
+      await otherProjects.save(sharedProject);
       picker.selected = _MemoryFile(picker.exported!);
-      final receiver = AppDataTransfer(other, logger);
+      final receiver = AppDataTransfer(other, logger, projects: otherProjects);
       expect(await receiver.importData('Import data'), (
         status: DataTransferStatus.done,
-        added: 1,
-        skipped: 1,
+        added: 2,
+        skipped: 2,
       ));
       expect(await receiver.importData('Import data'), (
         status: DataTransferStatus.done,
         added: 0,
-        skipped: 2,
+        skipped: 4,
       ));
       final received = await other.loadFavorites();
       expect(received.map((entry) => entry.savedVersion), ['1.2.3', '2.0.0']);
       expect(received.first.savedAt.toUtc(), savedAt);
+      final receivedProjects = await otherProjects.loadProjects();
+      expect(receivedProjects.map((entry) => entry.draft.name), [
+        'Shared App',
+        'New App',
+      ]);
+      final syncedPackages = await otherProjects.watchPackages().first;
+      expect(
+        syncedPackages.map((pkg) => pkg.name),
+        unorderedEquals(['http', 'bloc']),
+      );
       expect(await other.notificationsEnabled(), isFalse);
     },
   );
 
-  test('cancellation and invalid files leave all favorites intact', () async {
-    final transfer = AppDataTransfer(database, logger);
+  test(
+    'supports importing legacy version 1 backups without projects',
+    () async {
+      final transfer = AppDataTransfer(database, logger);
+      picker.selected = _MemoryFile(
+        _backup(1, [
+          {
+            'name': 'legacy_pkg',
+            'savedVersion': '1.0.0',
+            'savedAt': '2026-12-07T00:00:00Z',
+          },
+        ]),
+      );
+      expect(await transfer.importData('Import data'), (
+        status: DataTransferStatus.done,
+        added: 1,
+        skipped: 0,
+      ));
+      expect((await database.loadFavorites()).single.name, 'legacy_pkg');
+      expect(
+        await ProjectsRepository(database, logger).loadProjects(),
+        isEmpty,
+      );
+    },
+  );
+
+  test('cancellation and invalid files leave all data intact', () async {
+    final projects = ProjectsRepository(database, logger);
+    final transfer = AppDataTransfer(database, logger, projects: projects);
     await database.addFavorite(
       SavedPackage(
         name: 'existing',
@@ -85,6 +154,7 @@ void main() {
         savedAt: DateTime.utc(2026),
       ),
     );
+    await projects.save(ProjectDraft(name: 'Existing Project'));
     expect(
       (await transfer.importData('Import data')).status,
       DataTransferStatus.cancelled,
@@ -97,27 +167,45 @@ void main() {
       await AppDataTransfer(
         database,
         logger,
+        projects: projects,
         useBrowserDownloads: true,
       ).exportData('Export data'),
       DataTransferStatus.downloadStarted,
     );
 
-    final valid = {
+    final validFavorite = {
       'name': 'new_package',
       'savedVersion': '1.0.0',
       'savedAt': '2026-12-07T00:00:00Z',
     };
+    final validProject = ProjectDraft(name: 'Valid Project').toJson();
     for (final file in [
       utf8.encode('not JSON'),
-      _backup(2, [valid]),
-      _backup(1, [valid, valid]),
+      _backup(3, [validFavorite], projects: [validProject]),
+      _backup(2, [validFavorite]),
+      _backup(
+        2,
+        [validFavorite],
+        projects: [
+          {'name': ''},
+        ],
+      ),
+      _backup(
+        2,
+        [validFavorite],
+        projects: [
+          validProject,
+          ProjectDraft(name: '').toJson(),
+        ],
+      ),
+      _backup(1, [validFavorite, validFavorite]),
       _backup(1, [
-        valid,
-        {...valid, 'name': '../other'},
+        validFavorite,
+        {...validFavorite, 'name': '../other'},
       ]),
       _backup(1, [
-        valid,
-        {...valid, 'name': 'other', 'savedAt': '2026-02-30T00:00:00Z'},
+        validFavorite,
+        {...validFavorite, 'name': 'other', 'savedAt': '2026-02-30T00:00:00Z'},
       ]),
       Uint8List(4 * 1024 * 1024 + 1),
     ]) {
@@ -127,8 +215,12 @@ void main() {
         DataTransferStatus.invalid,
       );
       expect((await database.loadFavorites()).single.name, 'existing');
+      expect(
+        (await projects.loadProjects()).single.draft.name,
+        'Existing Project',
+      );
     }
-    picker.selected = _MemoryFile(_backup(1, []));
+    picker.selected = _MemoryFile(_backup(2, [], projects: []));
     expect(await transfer.importData('Import data'), (
       status: DataTransferStatus.done,
       added: 0,
@@ -137,14 +229,18 @@ void main() {
   });
 }
 
-Uint8List _backup(int version, List<Map<String, String>> favorites) =>
-    utf8.encode(
-      jsonEncode({
-        'format': 'peekpub-data',
-        'schemaVersion': version,
-        'favorites': favorites,
-      }),
-    );
+Uint8List _backup(
+  int version,
+  List<Map<String, String>> favorites, {
+  List<Map<String, Object?>>? projects,
+}) => utf8.encode(
+  jsonEncode({
+    'format': 'peekpub-data',
+    'schemaVersion': version,
+    'favorites': favorites,
+    'projects': ?projects,
+  }),
+);
 
 final class _MemoryFile extends PlatformFile {
   _MemoryFile(this.bytes);

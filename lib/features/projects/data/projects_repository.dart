@@ -63,6 +63,25 @@ class ProjectsRepository {
     await _syncPackages();
   });
 
+  Future<int> mergeProjects(List<ProjectDraft> drafts) =>
+      database.transaction(() async {
+        final existing = (await loadProjects())
+            .map((project) => jsonEncode(project.draft.toJson()))
+            .toSet();
+        var added = 0;
+        for (final draft in drafts) {
+          if (!draft.isValid) throw const FormatException('Invalid project');
+          final snapshot = jsonEncode(draft.toJson());
+          if (!existing.add(snapshot)) continue;
+          await database
+              .into(database.projects)
+              .insert(ProjectsCompanion.insert(snapshot: snapshot));
+          added++;
+        }
+        if (added > 0) await _syncPackages();
+        return added;
+      });
+
   Future<void> markPackageUpdated(
     ProjectRow project, {
     required String memberName,

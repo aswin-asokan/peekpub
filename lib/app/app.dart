@@ -193,7 +193,11 @@ class _PeekPubAppState extends State<PeekPubApp> {
           value: _refreshProjects,
         ),
         RepositoryProvider<AppDataTransfer>(
-          create: (_) => AppDataTransfer(_database, widget.logger),
+          create: (_) => AppDataTransfer(
+            _database,
+            widget.logger,
+            projects: _projectRepository,
+          ),
         ),
         if (_notifications != null)
           RepositoryProvider<FavoriteNotifications>.value(
