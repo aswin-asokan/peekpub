@@ -4,10 +4,11 @@ import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/link_button.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
+import 'package:trelza_peekpub/shared/widgets/metadata_badge.dart';
 import 'package:trelza_peekpub/shared/widgets/package_maintenance_badge.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class TitleBlock extends StatelessWidget {
   const TitleBlock({
@@ -58,32 +59,22 @@ class TitleBlock extends StatelessWidget {
       failure: LogFailure.unavailable,
     );
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: context.colorScheme.primary,
-        content: Text(message, style: context.textTheme.bodySmall),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colorScheme;
     final maintenance = this.maintenance;
     return CustomContainer(
       children: [
-        Text(title, style: context.textTheme.bodyLarge),
+        Text(title, style: context.textTheme.titleLarge),
         const SizedBox(height: AppStyles.tightGap),
         Wrap(
           spacing: AppStyles.itemGap,
           runSpacing: AppStyles.tightGap,
           children: [
-            _label(
-              context,
-              'v$version',
-              colors.primary,
-              AppStyles.versionBadgeWidth,
-            ),
+            MetadataBadge('v$version'),
             if (maintenance != null)
               PackageMaintenanceBadge(status: maintenance),
           ],
@@ -98,7 +89,7 @@ class TitleBlock extends StatelessWidget {
                   pubdevLink,
                   unavailableMessage: context.loc.notavailable,
                 ),
-                color: colors.primary,
+                primary: true,
                 title: 'Pub.dev',
               ),
             ),
@@ -110,7 +101,6 @@ class TitleBlock extends StatelessWidget {
                   documentationLink,
                   unavailableMessage: context.loc.notavailable,
                 ),
-                color: colors.tertiary,
                 title: 'Docs',
               ),
             ),
@@ -124,27 +114,10 @@ class TitleBlock extends StatelessWidget {
               githubLink,
               unavailableMessage: context.loc.noGit,
             ),
-            color: colors.surface,
             title: 'GitHub',
           ),
         ),
       ],
-    );
-  }
-
-  Widget _label(BuildContext context, String text, Color color, double width) {
-    return Container(
-      padding: const EdgeInsets.all(AppStyles.badgeInset),
-      constraints: BoxConstraints(minWidth: width),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(AppStyles.smallRadius),
-      ),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: context.textTheme.labelSmall,
-      ),
     );
   }
 }

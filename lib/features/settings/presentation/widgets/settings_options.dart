@@ -17,25 +17,28 @@ class SettingsOptions extends StatelessWidget {
   final Widget? trailing;
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
       excludeFromSemantics: trailing != null,
-      child: Row(
-        spacing: AppStyles.rowGap,
-        children: [
-          HugeIcon(
-            icon: icon,
-            size: AppStyles.settingsIconSize,
-            color: context.colorScheme.onTertiary,
-          ),
-          Expanded(child: Text(title, style: context.textTheme.titleSmall)),
-          trailing ??
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedArrowRight01,
-                size: AppStyles.actionIconSize,
-                color: context.colorScheme.onTertiary,
-              ),
-        ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+        child: Row(
+          spacing: AppStyles.rowGap,
+          children: [
+            HugeIcon(
+              icon: icon,
+              size: AppStyles.settingsIconSize,
+              color: context.mutedTextColor,
+            ),
+            Expanded(child: Text(title, style: context.textTheme.titleSmall)),
+            trailing ??
+                HugeIcon(
+                  icon: HugeIcons.strokeRoundedArrowRight01,
+                  size: AppStyles.actionIconSize,
+                  color: context.mutedTextColor,
+                ),
+          ],
+        ),
       ),
     );
   }

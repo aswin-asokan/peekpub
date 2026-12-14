@@ -5,8 +5,8 @@ import 'package:trelza_peekpub/features/package_page/presentation/widgets/title_
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/version_info.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
-import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 
 class PackageDetailsContent extends StatelessWidget {
   const PackageDetailsContent({
@@ -64,10 +64,7 @@ class PackageDetailsContent extends StatelessWidget {
                 date: date,
                 sdkVersion: details.sdkVersion ?? context.loc.notavailable,
               ),
-              Divider(
-                color: context.colorScheme.surfaceTint,
-                thickness: AppStyles.dividerThickness,
-              ),
+              Divider(thickness: AppStyles.dividerThickness),
               VersionInfo(
                 title: 'Flutter ${context.loc.version}',
                 info: details.flutterVersion ?? context.loc.notavailable,

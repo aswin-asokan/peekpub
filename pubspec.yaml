@@ -53,6 +53,7 @@ dependencies:
   yaml: ^3.1.4
   workmanager: ^0.10.10
   flutter_local_notifications: ^22.0.0
+  dynamic_color: ^2.1.0
 
 dev_dependencies:
   build_runner: ^2.7.0

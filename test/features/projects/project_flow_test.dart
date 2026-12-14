@@ -15,17 +15,18 @@ import 'package:trelza_peekpub/core/themes/dark_theme.dart';
 import 'package:trelza_peekpub/core/themes/light_theme.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
-import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/home/domain/package_category.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
+import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_overview_card.dart';
 import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
+import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/ui/update_status_colors.dart';
 
@@ -100,15 +101,16 @@ void main() {
       expect(find.text('${loc.projectLatest}: 3.14.2'), findsOneWidget);
       final current = find.text(loc.packageUpToDate);
       expect(current, findsNWidgets(2));
-      final scheme = Theme.of(tester.element(flutter)).colorScheme;
+      final scheme = tester.element(flutter).colorScheme;
+      final statusColors = tester.element(flutter).statusColors;
       expect(
         tester.widgetList<Text>(current).map((text) => text.style?.color),
-        List.filled(2, UpdateStatus.upToDate.colorsFor(scheme).foreground),
+        List.filled(
+          2,
+          UpdateStatus.upToDate.colorsFor(statusColors).foreground,
+        ),
       );
-      expect(
-        tester.widget<Text>(flutter).style?.color,
-        compact ? Colors.black : Colors.white,
-      );
+      expect(tester.widget<Text>(flutter).style?.color, scheme.onSurface);
 
       final package = find.text('sample_package');
       await tester.ensureVisible(package);
@@ -121,17 +123,14 @@ void main() {
       expect(find.text('^2.0.0 \u2192 2.1.0'), findsOneWidget);
       expect(
         tester.widget<Text>(find.text(loc.packageUpdateAvailable)).style?.color,
-        UpdateStatus.updateAvailable.colorsFor(scheme).foreground,
+        UpdateStatus.updateAvailable.colorsFor(statusColors).foreground,
       );
       expect(find.text('${loc.projectReleaseDate} · 8/12/24'), findsOneWidget);
       expect(
         find.text(compact ? loc.lowMaintenance : loc.discontinued),
         findsOneWidget,
       );
-      expect(
-        tester.widget<Text>(package).style?.color,
-        compact ? Colors.black : Colors.white,
-      );
+      expect(tester.widget<Text>(package).style?.color, scheme.onSurface);
       expect(tester.takeException(), isNull);
       await _finish(tester, repository);
     });
@@ -171,10 +170,11 @@ void main() {
         expect(find.text('SDK >=3.0.0'), findsOneWidget);
         expect(find.text(loc.projectPackageCount(1)), findsOneWidget);
         final currentStatus = find.text(loc.projectAllUpToDate);
-        final scheme = Theme.of(tester.element(currentStatus)).colorScheme;
+        final scheme = tester.element(currentStatus).colorScheme;
+        final statusColors = tester.element(currentStatus).statusColors;
         expect(
           tester.widget<Text>(currentStatus).style?.color,
-          UpdateStatus.upToDate.colorsFor(scheme).foreground,
+          UpdateStatus.upToDate.colorsFor(statusColors).foreground,
         );
         expect(find.byIcon(Icons.folder), findsWidgets);
         expect(find.text(loc.lastChecked(loc.projectToday)), findsNothing);
@@ -197,7 +197,7 @@ void main() {
         expect(noMatches, findsOneWidget);
         expect(
           tester.widget<Text>(noMatches).style?.color,
-          themeMode == ThemeMode.light ? Colors.black : Colors.white,
+          scheme.onSurfaceVariant,
         );
         await tester.enterText(search, ' TRELZA ');
         await tester.pumpAndSettle();

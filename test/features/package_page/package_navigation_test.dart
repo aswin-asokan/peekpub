@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/core/logging/log_store.dart';
+import 'package:trelza_peekpub/core/themes/dark_theme.dart';
+import 'package:trelza_peekpub/core/themes/light_theme.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
@@ -15,8 +17,8 @@ import 'package:trelza_peekpub/features/home/domain/package_category.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/list_card.dart';
-import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
+import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
@@ -71,12 +73,13 @@ void main() {
           child: BlocProvider.value(
             value: favorites,
             child: MaterialApp.router(
+              theme: lightmode,
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               routerConfig: router,
               builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
-                    .copyWith(textScaler: const TextScaler.linear(1.6)),
+                    .copyWith(textScaler: const TextScaler.linear(2)),
                 child: child!,
               ),
             ),
@@ -155,7 +158,14 @@ void main() {
         OutlinedButton,
         loc.markPackageUpdated,
       );
+      // At large text scales the refresh notice can cover the update action.
+      await tester.pump(
+        tester.widget<SnackBar>(find.byType(SnackBar)).duration,
+      );
+      await tester.pumpAndSettle();
       await tester.ensureVisible(markUpdated);
+      await tester.pumpAndSettle();
+      expect(markUpdated.hitTestable(), findsOneWidget);
       await tester.tap(markUpdated);
       await tester.pumpAndSettle();
       expect(favorites.state.packages?.single.savedVersion, '2.1.0');
@@ -236,12 +246,7 @@ void main() {
           RepositoryProvider<PackageDetailsRepository>.value(value: details),
         ],
         child: MaterialApp.router(
-          theme: ThemeData(
-            colorScheme: const ColorScheme.light(tertiary: Color(0xff2a3c50)),
-            textTheme: const TextTheme(
-              labelMedium: TextStyle(color: Color(0xffe6f9ff), fontSize: 16),
-            ),
-          ),
+          theme: lightmode,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           routerConfig: router,
@@ -312,7 +317,11 @@ void main() {
     )!;
     expect(paintedField.size.height, launcherRect.height);
     expect(
-      tester.widget<AppBar>(appBar).backgroundColor,
+      tester
+          .widget<Material>(
+            find.descendant(of: appBar, matching: find.byType(Material)).first,
+          )
+          .color,
       Theme.of(tester.element(appBar)).scaffoldBackgroundColor,
     );
     expect(home.queries, ['', '']);
@@ -354,7 +363,7 @@ void main() {
     );
     expect(
       tester.widget<Text>(find.text('Results')).style?.color,
-      const Color(0xff2a3c50),
+      lightmode.colorScheme.onSurface,
     );
     expect(tester.getRect(card).left, field.left);
     expect(tester.getRect(card).right, field.right);
@@ -430,7 +439,11 @@ void main() {
     expect(tester.element(navBar), same(navBarElement));
     expect(find.byType(BackButton), findsNothing);
     expect(
-      tester.widget<AppBar>(appBar).backgroundColor,
+      tester
+          .widget<Material>(
+            find.descendant(of: appBar, matching: find.byType(Material)).first,
+          )
+          .color,
       Theme.of(tester.element(appBar)).scaffoldBackgroundColor,
     );
     await tester.tap(find.descendant(of: navBar, matching: find.text('Home')));
@@ -480,7 +493,7 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(1.6)),
+                  .copyWith(textScaler: TextScaler.linear(2)),
               child: child!,
             ),
             routerConfig: router,
@@ -541,12 +554,12 @@ void main() {
                 locale: locale,
                 supportedLocales: AppLocalizations.supportedLocales,
                 localizationsDelegates: AppLocalizations.localizationsDelegates,
-                theme: ThemeData.light(),
-                darkTheme: ThemeData.dark(),
+                theme: lightmode,
+                darkTheme: darkmode,
                 themeMode: mode,
                 builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context)
-                      .copyWith(textScaler: TextScaler.linear(1.6)),
+                      .copyWith(textScaler: TextScaler.linear(2)),
                   child: child!,
                 ),
                 routerConfig: router,

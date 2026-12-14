@@ -123,12 +123,10 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final accent = context.accentColor;
     final muted = context.mutedTextColor;
     final latest = widget.version;
     final cardColor = context.projectOptionColor;
-    final actionStyle = projectActionStyle(
-      context,
+    final actionStyle = FilledButton.styleFrom(
       minimumSize: const Size.fromHeight(AppStyles.buttonMinHeight),
     );
     return SafeArea(
@@ -164,7 +162,6 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
                     if (latest != null && latest.isNotEmpty)
                       _latestVersionCard(
                         cardColor: cardColor,
-
                         muted: muted,
                         latest: latest,
                       ),
@@ -187,10 +184,7 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
                         child: ListView.separated(
                           shrinkWrap: true,
                           itemCount: projects.length,
-                          separatorBuilder: (_, _) => Divider(
-                            height: 1,
-                            color: accent.withValues(alpha: .24),
-                          ),
+                          separatorBuilder: (_, _) => const Divider(height: 1),
                           itemBuilder: (context, index) =>
                               _projectRow(projects[index], muted: muted),
                         ),
@@ -199,7 +193,6 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
                     if (latest != null && latest.isNotEmpty)
                       _latestVersionCard(
                         cardColor: cardColor,
-
                         muted: muted,
                         latest: latest,
                       ),
@@ -222,7 +215,6 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
 
   Widget _latestVersionCard({
     required Color cardColor,
-
     required Color muted,
     required String latest,
   }) => Material(
@@ -242,9 +234,6 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
         'v$latest',
         style: context.textTheme.bodySmall?.copyWith(color: muted),
       ),
-      side: context.projectCheckboxBorder,
-      activeColor: context.accentColor,
-      checkColor: context.colorScheme.secondary,
     ),
   );
 
@@ -264,9 +253,6 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
                   style: context.textTheme.bodySmall?.copyWith(color: muted),
                 )
               : null,
-          side: context.projectCheckboxBorder,
-          activeColor: context.accentColor,
-          checkColor: context.colorScheme.secondary,
           onChanged: _saving || alreadyAdded
               ? null
               : (selected) => setState(() {

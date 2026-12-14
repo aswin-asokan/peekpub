@@ -81,8 +81,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
     return Scaffold(
       appBar: SearchAppBar(
         context: context,
@@ -98,13 +96,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
       floatingActionButton: _projects == null
           ? null
           : FloatingActionButton.extended(
-              backgroundColor: dark
-                  ? colors.primary
-                  : Color.alphaBlend(
-                      colors.primary.withValues(alpha: .22),
-                      colors.secondary,
-                    ),
-              foregroundColor: dark ? colors.onSurface : colors.tertiary,
               onPressed: _opening ? null : _create,
               icon: const Icon(Icons.add),
               label: ConstrainedBox(
@@ -248,16 +239,15 @@ class _ProjectCreationSheet extends StatelessWidget {
                       loc.projectManualDescription,
                     ),
                   ]) ...[
-                    if (mode == _Creation.manual)
-                      Divider(height: 1, color: accent.withValues(alpha: .24)),
+                    if (mode == _Creation.manual) const Divider(height: 1),
                     ListTile(
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: AppStyles.feedbackInset,
                         vertical: AppStyles.smallGap,
                       ),
                       leading: CircleAvatar(
-                        backgroundColor: colors.primary.withValues(alpha: .20),
-                        foregroundColor: accent,
+                        backgroundColor: colors.primaryContainer,
+                        foregroundColor: colors.onPrimaryContainer,
                         child: Icon(icon),
                       ),
                       title: Text(title, style: context.textTheme.titleMedium),
@@ -363,12 +353,11 @@ class _ProjectPageState extends State<ProjectPage> {
           ?.where((entry) => entry.row.id == widget.id)
           .firstOrNull;
       final loc = context.loc;
-      final colors = context.colorScheme;
+
       final foreground = context.textTheme.bodySmall?.color;
       final memberVersion = project?.draft.members.singleOrNull?.version;
       return Scaffold(
         appBar: projectAppBar(
-          context,
           title: LayoutBuilder(
             builder: (context, constraints) => Row(
               spacing: AppStyles.smallGap,
@@ -402,7 +391,6 @@ class _ProjectPageState extends State<ProjectPage> {
                 onPressed: _busy ? null : _refresh,
               ),
               PopupMenuButton<_ProjectAction>(
-                color: colors.secondary,
                 enabled: !_busy,
                 onSelected: (action) => switch (action) {
                   _ProjectAction.edit => _edit(project),

@@ -232,7 +232,6 @@ class _FavoriteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final colors = context.colorScheme;
 
     final latest = favorite.latestVersion;
     final lastChecked = favorite.lastCheckedAt;
@@ -245,11 +244,10 @@ class _FavoriteCard extends StatelessWidget {
       discontinued: favorite.discontinued,
       now: DateTime.now(),
     );
-    final borderColor = colors.outlineVariant.withValues(alpha: .22);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppStyles.itemGap),
       child: OutlinedCard(
-        borderColor: borderColor,
         onTap: onOpen,
         padding: AppStyles.cardPadding,
         children: [
@@ -279,7 +277,7 @@ class _FavoriteCard extends StatelessWidget {
             ],
           ),
           if (lastChecked != null || status == _FavoriteFilter.update) ...[
-            Divider(color: borderColor),
+            const Divider(),
             PackageUpdateFooter(
               dateLabel: lastChecked == null
                   ? null

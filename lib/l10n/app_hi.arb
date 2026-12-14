@@ -42,6 +42,7 @@
     "@noGit": {},
     "linkOpenFailed": "लिंक नहीं खोला जा सका।",
     "languageSaveFailed": "चुनी गई भाषा सहेजी नहीं जा सकी।",
+    "dynamicColors": "डायनैमिक रंग",
     "darkMode": "डार्क मोड",
     "themeSaveFailed": "चुनी गई थीम सहेजी नहीं जा सकी।",
     "retry": "फिर से कोशिश करें",

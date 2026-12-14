@@ -20,16 +20,11 @@ class MetadataBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
-    final palette = updateStatus?.colorsFor(colors);
-    final background =
-        palette?.background ??
-        Color.alphaBlend(
-          colors.primary.withValues(alpha: icon == null ? .16 : .32),
-          colors.secondary,
-        );
+    final palette = updateStatus?.colorsFor(context.statusColors);
+    final background = palette?.background ?? colors.secondaryContainer;
     final style = context.textTheme.bodySmall?.copyWith(
       fontWeight: FontWeight.w500,
-      color: palette?.foreground,
+      color: palette?.foreground ?? colors.onSecondaryContainer,
     );
     return Container(
       padding: const EdgeInsets.symmetric(

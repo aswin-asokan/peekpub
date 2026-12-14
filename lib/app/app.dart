@@ -1,14 +1,15 @@
 import 'dart:async';
 
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
 import 'package:trelza_peekpub/core/app_metadata.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
-import 'package:trelza_peekpub/core/themes/dark_theme.dart';
-import 'package:trelza_peekpub/core/themes/light_theme.dart';
+import 'package:trelza_peekpub/core/themes/dynamic_palette.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_background_checks.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
@@ -221,26 +222,36 @@ class _PeekPubAppState extends State<PeekPubApp> {
             create: (_) => ThemeCubit(widget.preferences, widget.logger),
           ),
         ],
-        child: Builder(
-          builder: (context) {
-            final language = context.select((LocaleCubit cubit) {
-              return cubit.state.language;
-            });
-            final themeMode = context.select((ThemeCubit cubit) {
-              return cubit.state.mode;
-            });
-            return MaterialApp.router(
-              title: AppMetadata.name,
-              locale: Locale(language.code),
-              supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              debugShowCheckedModeBanner: false,
-              theme: lightmode,
-              darkTheme: darkmode,
-              themeMode: themeMode,
-              routerConfig: _router,
-            );
-          },
+        child: DynamicColorBuilder(
+          builder: (light, dark) => DynamicPalette(
+            light: light,
+            dark: dark,
+            child: Builder(
+              builder: (context) {
+                final language = context.select((LocaleCubit cubit) {
+                  return cubit.state.language;
+                });
+                final (themeMode, dynamicEnabled) = context.select(
+                  (ThemeCubit cubit) =>
+                      (cubit.state.mode, cubit.state.useDynamicColor),
+                );
+                final themes = DynamicPalette.maybeOf(context)!
+                    .themes(dynamicEnabled);
+                return MaterialApp.router(
+                  title: AppMetadata.name,
+                  locale: Locale(language.code),
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  localizationsDelegates:
+                      AppLocalizations.localizationsDelegates,
+                  debugShowCheckedModeBanner: false,
+                  theme: themes.light,
+                  darkTheme: themes.dark,
+                  themeMode: themeMode,
+                  routerConfig: _router,
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

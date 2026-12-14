@@ -1,5 +1,5 @@
-import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorite_button.dart';
@@ -11,9 +11,9 @@ import 'package:trelza_peekpub/features/package_page/presentation/widgets/packag
 import 'package:trelza_peekpub/features/projects/presentation/add_to_projects_button.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
+import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
-import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 
 class PackagePage extends StatelessWidget {
   const PackagePage({
@@ -36,7 +36,6 @@ class PackagePage extends StatelessWidget {
       ),
       child: Scaffold(
         appBar: AppBar(
-          scrolledUnderElevation: 0,
           title: Text(context.loc.packagePageTitle),
           actions: [
             Builder(

@@ -13,26 +13,20 @@ class PackageMaintenanceBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = context.loc;
     final colors = context.colorScheme;
-    final (statusLabel, background, foreground) = switch (status) {
-      PackageMaintenance.good => (
-        loc.goodMaintenance,
-        AppStyles.positiveSurface,
-        AppStyles.positiveText,
-      ),
+    final palette = context.statusColors;
+    final (statusLabel, pair) = switch (status) {
+      PackageMaintenance.good => (loc.goodMaintenance, palette.good),
       PackageMaintenance.moderate => (
         loc.moderateMaintenance,
-        AppStyles.moderateSurface,
-        AppStyles.moderateText,
+        palette.moderate,
       ),
-      PackageMaintenance.low => (
-        loc.lowMaintenance,
-        AppStyles.lowSurface,
-        AppStyles.lowText,
-      ),
+      PackageMaintenance.low => (loc.lowMaintenance, palette.low),
       PackageMaintenance.discontinued => (
         loc.discontinued,
-        colors.errorContainer,
-        colors.onErrorContainer,
+        (
+          background: colors.errorContainer,
+          foreground: colors.onErrorContainer,
+        ),
       ),
     };
     final badge = Container(
@@ -40,13 +34,13 @@ class PackageMaintenanceBadge extends StatelessWidget {
         horizontal: AppStyles.itemGap,
         vertical: AppStyles.badgeInset,
       ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppStyles.smallRadius),
+      decoration: ShapeDecoration(
+        color: pair.background,
+        shape: const StadiumBorder(),
       ),
       child: Text(
         label ?? statusLabel,
-        style: context.textTheme.labelSmall?.copyWith(color: foreground),
+        style: context.textTheme.bodySmall?.copyWith(color: pair.foreground),
       ),
     );
     return status == PackageMaintenance.discontinued

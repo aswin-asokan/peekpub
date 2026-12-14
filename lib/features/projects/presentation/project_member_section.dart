@@ -150,7 +150,6 @@ class _SdkCard extends StatelessWidget {
     final accent = context.accentColor;
     final hasUpdate = projectVersionHasUpdate(version, latest);
     return OutlinedCard(
-      borderColor: _borderColor(context),
       children: [
         Row(
           spacing: AppStyles.smallGap,
@@ -228,7 +227,6 @@ class _DependencyCard extends StatelessWidget {
       DependencySource.pub || DependencySource.sdk => null,
     };
     return OutlinedCard(
-      borderColor: _borderColor(context),
       onTap: onTap,
       children: [
         Row(
@@ -268,7 +266,7 @@ class _DependencyCard extends StatelessWidget {
         if (pub && release?.checked == true && release?.unavailable == true)
           Text(loc.projectStale, style: context.textTheme.bodySmall),
         if (date != null || showMarkUpdated) ...[
-          Divider(color: _borderColor(context)),
+          const Divider(),
           PackageUpdateFooter(
             dateLabel: date == null
                 ? null
@@ -282,10 +280,4 @@ class _DependencyCard extends StatelessWidget {
       ],
     );
   }
-}
-
-Color _borderColor(BuildContext context) {
-  final colors = context.colorScheme;
-  final dark = colors.brightness == Brightness.dark;
-  return context.accentColor.withValues(alpha: dark ? .32 : .22);
 }

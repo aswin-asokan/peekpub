@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 // Define platform enum
@@ -21,29 +21,21 @@ class Platforms extends StatelessWidget {
       PlatformType.linux: "assets/icons/Ubuntu-logo.svg",
     };
 
-    final Map<PlatformType, Color> platformColors = {
-      PlatformType.android: Colors.green,
-      PlatformType.ios: Colors.indigo,
-      PlatformType.web: Colors.redAccent,
-      PlatformType.windows: Colors.blueAccent,
-      PlatformType.macos: Colors.black,
-      PlatformType.linux: Colors.deepOrange,
-    };
-
-    final String path = platformPaths[platform] ?? "assets/icons/Android.svg";
-    final Color color = platformColors[platform] ?? Colors.white;
-
+    final colors = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.all(AppStyles.itemGap),
       decoration: BoxDecoration(
-        color: color,
+        color: colors.secondaryContainer,
         borderRadius: BorderRadius.circular(AppStyles.smallRadius),
       ),
       child: SvgPicture.asset(
-        path,
+        platformPaths[platform]!,
         height: AppStyles.platformIconSize,
         width: AppStyles.platformIconSize,
-        colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+        colorFilter: ColorFilter.mode(
+          colors.onSecondaryContainer,
+          BlendMode.srcIn,
+        ),
       ),
     );
   }

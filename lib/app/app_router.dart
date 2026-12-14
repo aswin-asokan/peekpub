@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_page.dart';
@@ -11,11 +10,11 @@ import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/presentation/screens/home.dart';
 import 'package:trelza_peekpub/features/home/presentation/screens/package_search.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_editor.dart';
+import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
 import 'package:trelza_peekpub/features/settings/presentation/screens/about.dart';
 import 'package:trelza_peekpub/features/settings/presentation/screens/lang_page.dart';
 import 'package:trelza_peekpub/features/settings/presentation/screens/settings.dart';
-import 'package:trelza_peekpub/features/projects/presentation/project_editor.dart';
-import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 
@@ -332,13 +331,6 @@ class _AppNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final foreground = dark ? colors.onSurface : colors.tertiary;
-    final background = Color.alphaBlend(
-      colors.tertiary.withValues(alpha: dark ? 0.35 : 0.08),
-      Theme.of(context).scaffoldBackgroundColor,
-    );
     return NavigationBar(
       selectedIndex: selectedIndex,
       onDestinationSelected: (index) {
@@ -346,47 +338,25 @@ class _AppNavigationBar extends StatelessWidget {
           onDestinationSelected(index);
         }
       },
-      backgroundColor: background,
-      indicatorColor: Color.alphaBlend(
-        foreground.withValues(alpha: 0.14),
-        background,
-      ),
-      labelTextStyle: WidgetStatePropertyAll(
-        context.textTheme.bodyMedium?.copyWith(color: foreground),
-      ),
       destinations: [
         NavigationDestination(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedHome07,
-            color: foreground,
-          ),
-          selectedIcon: HugeIcon(
-            icon: HugeIcons.strokeRoundedHome07,
-            color: foreground,
-          ),
+          icon: const Icon(Icons.home_outlined),
+          selectedIcon: const Icon(Icons.home),
           label: context.loc.home,
         ),
         NavigationDestination(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedFavourite,
-            color: foreground,
-          ),
+          icon: const Icon(Icons.favorite_outlined),
+          selectedIcon: const Icon(Icons.favorite),
           label: context.loc.favorites,
         ),
         NavigationDestination(
-          icon: Icon(Icons.folder_outlined, color: foreground),
-          selectedIcon: Icon(Icons.folder, color: foreground),
+          icon: const Icon(Icons.folder_outlined),
+          selectedIcon: const Icon(Icons.folder),
           label: context.loc.projects,
         ),
         NavigationDestination(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedSettings01,
-            color: foreground,
-          ),
-          selectedIcon: HugeIcon(
-            icon: HugeIcons.strokeRoundedSettings01,
-            color: foreground,
-          ),
+          icon: const Icon(Icons.settings_outlined),
+          selectedIcon: const Icon(Icons.settings),
           label: context.loc.settings,
         ),
       ],

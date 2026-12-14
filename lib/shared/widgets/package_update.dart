@@ -31,7 +31,6 @@ class PackageUpdateFooter extends StatelessWidget {
   final VoidCallback? onMarkUpdated;
   @override
   Widget build(BuildContext context) {
-    final colors = context.colorScheme;
     final loc = context.loc;
     return SizedBox(
       width: double.infinity,
@@ -51,19 +50,6 @@ class PackageUpdateFooter extends StatelessWidget {
           if (showAction)
             OutlinedButton.icon(
               onPressed: onMarkUpdated,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: context.textTheme.bodySmall?.color,
-                side: BorderSide(
-                  color: colors.outlineVariant.withValues(alpha: .45),
-                ),
-                shape: AppStyles.buttonShape(AppStyles.buttonRadius),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppStyles.inputInset,
-                  vertical: AppStyles.smallGap,
-                ),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
               icon: const Icon(
                 Icons.check,
                 size: AppStyles.compactActionIconSize,

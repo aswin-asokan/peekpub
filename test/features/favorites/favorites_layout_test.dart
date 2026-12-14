@@ -14,7 +14,7 @@ import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.d
 import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
 import 'package:trelza_peekpub/features/settings/data/app_data_transfer.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
-import 'package:trelza_peekpub/shared/ui/search_toolbar_style.dart';
+import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/update_status_colors.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 
@@ -94,7 +94,7 @@ void main() {
                   routerConfig: router,
                   builder: (context, child) => MediaQuery(
                     data: MediaQuery.of(context)
-                        .copyWith(textScaler: const TextScaler.linear(1.6)),
+                        .copyWith(textScaler: const TextScaler.linear(2)),
                     child: child!,
                   ),
                 ),
@@ -118,8 +118,11 @@ void main() {
           expect(find.text('v9.9.9+123456 \u2192 v10.0.0'), findsOneWidget);
           final updateLabel = find.text(loc.packageUpdateAvailable);
           final statusContext = tester.element(updateLabel);
-          final scheme = Theme.of(statusContext).colorScheme;
-          final updatePalette = UpdateStatus.updateAvailable.colorsFor(scheme);
+          final scheme = statusContext.colorScheme;
+          final statusColors = statusContext.statusColors;
+          final updatePalette = UpdateStatus.updateAvailable.colorsFor(
+            statusColors,
+          );
           expect(
             tester.widget<Text>(updateLabel).style?.color,
             updatePalette.foreground,
@@ -128,15 +131,8 @@ void main() {
             final chip = tester.widget<ChoiceChip>(
               find.widgetWithText(ChoiceChip, label),
             );
-            expect(
-              chip.selectedColor,
-              SearchToolbarStyle.foreground(statusContext),
-            );
-            expect(
-              chip.backgroundColor,
-              SearchToolbarStyle.background(statusContext),
-            );
-            expect(chip.side, BorderSide.none);
+            expect(chip.onSelected, isNotNull);
+            expect(chip.selected, isFalse);
           }
           final savedVersion = find.text('v9.9.9+123456 \u2192 v10.0.0');
           final favoriteCard = find.ancestor(
@@ -154,7 +150,7 @@ void main() {
           expect(compactFavorite.top, tester.getBottomLeft(appBar).dy);
           expect(
             tester.widget<Text>(savedVersion).style!.color,
-            theme == ThemeMode.light ? Colors.black : Colors.white,
+            scheme.onSecondaryContainer,
           );
           final heart = find.widgetWithIcon(IconButton, Icons.favorite);
           expect(
@@ -191,8 +187,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(notification.hitTestable(), findsOneWidget);
           expect(
-            tester.widget<Switch>(find.byType(Switch)).materialTapTargetSize,
-            MaterialTapTargetSize.shrinkWrap,
+            tester.getSize(find.byType(Switch)).height,
+            greaterThanOrEqualTo(kMinInteractiveDimension),
           );
           expect(find.text(loc.importData), findsOneWidget);
           expect(find.text(loc.exportData), findsOneWidget);

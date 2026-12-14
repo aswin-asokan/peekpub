@@ -45,7 +45,6 @@ class VersionDate extends StatelessWidget {
             children: [
               Expanded(child: published),
               VerticalDivider(
-                color: context.colorScheme.surfaceTint,
                 thickness: AppStyles.dividerThickness,
                 width: AppStyles.metadataDividerWidth,
               ),

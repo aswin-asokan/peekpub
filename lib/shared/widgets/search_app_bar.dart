@@ -37,9 +37,6 @@ class SearchAppBar extends StatelessWidget implements PreferredSizeWidget {
       excludeHeaderSemantics: true,
       automaticallyImplyLeading: false,
       title: search,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      elevation: 0,
-      scrolledUnderElevation: 0,
       bottom: filterRow == null
           ? null
           : PreferredSize(

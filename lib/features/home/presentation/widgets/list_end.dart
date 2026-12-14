@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
-import 'package:trelza_peekpub/shared/ui/font_styles.dart';
 
 class ListEnd extends StatelessWidget {
   const ListEnd({super.key, required this.query});
@@ -14,7 +14,7 @@ class ListEnd extends StatelessWidget {
           query.isNotEmpty
               ? "End of search results"
               : "You've reached the end!",
-          style: FontStyles.listEndText,
+          style: context.textTheme.bodySmall,
         ),
       ),
     );

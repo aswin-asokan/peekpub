@@ -15,7 +15,6 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: OutlinedCard(
-            borderColor: Colors.grey,
             onTap: () => opened++,
             children: [
               const Text('example'),

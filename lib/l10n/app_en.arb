@@ -40,6 +40,7 @@
     "@noGit": {},
     "linkOpenFailed": "Could not open the link.",
     "languageSaveFailed": "Could not save the selected language.",
+    "dynamicColors": "Dynamic colors",
     "darkMode": "Dark mode",
     "themeSaveFailed": "Could not save the selected theme.",
     "retry": "Retry",

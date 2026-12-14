@@ -37,15 +37,7 @@ class ErrorCard extends StatelessWidget {
               minWidth: double.infinity,
               minHeight: AppStyles.buttonMinHeight,
             ),
-            child: ElevatedButton(
-              onPressed: onPress,
-              style: ButtonStyle(
-                backgroundColor: WidgetStatePropertyAll(
-                  context.colorScheme.primary,
-                ),
-              ),
-              child: Text(label, style: context.textTheme.labelSmall),
-            ),
+            child: FilledButton(onPressed: onPress, child: Text(label)),
           ),
         ],
       ),

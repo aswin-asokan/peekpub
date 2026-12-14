@@ -155,7 +155,6 @@ class _ProjectEditorState extends State<ProjectEditor> {
       },
       child: Scaffold(
         appBar: projectAppBar(
-          context,
           leading: BackButton(onPressed: _back),
           title: Text(
             widget.input.previous == null ? loc.projectNew : loc.projectEdit,
@@ -170,7 +169,6 @@ class _ProjectEditorState extends State<ProjectEditor> {
               ),
               child: FilledButton(
                 onPressed: _saving ? null : _save,
-                style: projectActionStyle(context),
                 child: Text(loc.projectSave),
               ),
             ),
@@ -248,7 +246,6 @@ class _ProjectEditorState extends State<ProjectEditor> {
                               FilledButton.tonalIcon(
                                 icon: const Icon(Icons.add),
                                 label: Text(loc.projectAddDependency),
-                                style: projectActionStyle(context, tonal: true),
                                 onPressed: _saving ? null : () => _add(member),
                               ),
                             ],
@@ -278,12 +275,6 @@ class _ProjectEditorState extends State<ProjectEditor> {
                                 IconButton(
                                   tooltip: loc.projectRemoveDependency,
                                   color: context.accentColor,
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
-                                  style: IconButton.styleFrom(
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
                                   icon: const Icon(Icons.close),
                                   onPressed: _saving
                                       ? null
@@ -391,14 +382,6 @@ class _ProjectEditorState extends State<ProjectEditor> {
             ),
           ),
           Checkbox(
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: const VisualDensity(
-              horizontal: VisualDensity.minimumDensity,
-              vertical: VisualDensity.minimumDensity,
-            ),
-            side: context.projectCheckboxBorder,
-            activeColor: context.accentColor,
-            checkColor: context.colorScheme.secondary,
             value: value,
             onChanged: _saving
                 ? null
@@ -512,7 +495,6 @@ class _EditorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OutlinedCard(
-    borderColor: context.accentColor.withValues(alpha: .38),
     alignment: CrossAxisAlignment.stretch,
     clipBehavior: Clip.none,
     spacing: spacing,
@@ -529,33 +511,12 @@ Future<bool> confirmProjectAction(
       context: context,
       builder: (dialog) {
         final colors = dialog.colorScheme;
-        final muted = dialog.mutedTextColor;
-        final foreground = dialog.textTheme.bodySmall?.color;
         return AlertDialog(
-          backgroundColor: colors.secondary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-          contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          title: Text(
-            action,
-            style: dialog.textTheme.headlineSmall?.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          content: message == null
-              ? null
-              : Text(
-                  message,
-                  style: dialog.textTheme.bodyMedium?.copyWith(color: muted),
-                ),
+          title: Text(action),
+          content: message == null ? null : Text(message),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              style: TextButton.styleFrom(foregroundColor: dialog.accentColor),
               child: Text(dialog.loc.projectCancel),
             ),
             TextButton(

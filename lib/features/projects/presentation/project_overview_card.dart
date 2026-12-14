@@ -26,7 +26,7 @@ class ProjectOverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = context.loc;
     final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
+
     final accent = context.accentColor;
     final muted = context.mutedTextColor;
     final type = draft.members.any((member) => member.isFlutter)
@@ -54,7 +54,6 @@ class ProjectOverviewCard extends StatelessWidget {
             );
     }, now: DateTime.now());
     return OutlinedCard(
-      borderColor: accent.withValues(alpha: dark ? .30 : .22),
       onTap: onOpen,
       padding: AppStyles.cardPadding,
       spacing: AppStyles.rowGap,
@@ -65,10 +64,10 @@ class ProjectOverviewCard extends StatelessWidget {
             Ink(
               padding: const EdgeInsets.all(AppStyles.smallGap),
               decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: .22),
+                color: colors.primaryContainer,
                 borderRadius: BorderRadius.circular(AppStyles.languageGap),
               ),
-              child: Icon(Icons.folder, color: accent),
+              child: Icon(Icons.folder, color: colors.onPrimaryContainer),
             ),
             Expanded(
               child: Column(

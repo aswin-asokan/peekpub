@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:trelza_peekpub/core/app_metadata.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/core/logging/log_exporter.dart';
+import 'package:trelza_peekpub/core/themes/dynamic_palette.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
@@ -39,9 +40,6 @@ class Settings extends StatelessWidget {
       appBar: AppBar(
         title: Text(context.loc.settings),
         automaticallyImplyLeading: false,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
       ),
       body: AppLayout(
         child: SingleChildScrollView(
@@ -60,7 +58,7 @@ class Settings extends StatelessWidget {
                         children: [
                           Text(
                             AppMetadata.name,
-                            style: context.textTheme.bodyLarge,
+                            style: context.textTheme.titleLarge,
                           ),
                           Text(
                             context.loc.info,
@@ -81,7 +79,11 @@ class Settings extends StatelessWidget {
                 CustomContainer(
                   spacing: AppStyles.settingsGroupGap,
                   children: [
-                    if (theme != null) _DarkModeOption(theme: theme),
+                    if (theme != null) ...[
+                      _DarkModeOption(theme: theme),
+                      if (DynamicPalette.maybeOf(context)?.available ?? false)
+                        _DynamicColorsOption(theme: theme),
+                    ],
                     SettingsOptions(
                       icon: HugeIcons.strokeRoundedLanguageSquare,
                       title: context.loc.language,
@@ -139,6 +141,26 @@ class Settings extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DynamicColorsOption extends StatelessWidget {
+  const _DynamicColorsOption({required this.theme});
+  final ThemeCubit theme;
+
+  @override
+  Widget build(BuildContext context) => SettingsToggle(
+    icon: HugeIcons.strokeRoundedPaintBoard,
+    title: context.loc.dynamicColors,
+    value: theme.state.useDynamicColor,
+    onChanged: theme.state.saving
+        ? null
+        : (value) async {
+            final saved = await theme.setDynamicColor(value);
+            if (!saved && context.mounted) {
+              context.showMessage(context.loc.themeSaveFailed);
+            }
+          },
+  );
 }
 
 class _DarkModeOption extends StatelessWidget {

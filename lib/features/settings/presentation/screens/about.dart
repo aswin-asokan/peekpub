@@ -12,11 +12,7 @@ class About extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.loc.about),
-        backgroundColor: context.colorScheme.surface,
-        foregroundColor: context.colorScheme.onSurface,
-      ),
+      appBar: AppBar(title: Text(context.loc.about)),
       body: AppLayout(
         child: SingleChildScrollView(
           physics: BouncingScrollPhysics(),
@@ -34,7 +30,7 @@ class About extends StatelessWidget {
                         children: [
                           Text(
                             AppMetadata.name,
-                            style: context.textTheme.bodyLarge,
+                            style: context.textTheme.titleLarge,
                           ),
                           Text(
                             "${context.loc.version}: 1.0.0\n${context.loc.published}: 15 May, 2025",
@@ -84,15 +80,7 @@ class About extends StatelessWidget {
                     minWidth: double.infinity,
                     minHeight: AppStyles.buttonMinHeight,
                   ),
-                  child: ElevatedButton(
-                    style: ButtonStyle(
-                      backgroundColor: WidgetStatePropertyAll(
-                        context.colorScheme.primary,
-                      ),
-                      shape: WidgetStatePropertyAll(
-                        AppStyles.buttonShape(AppStyles.buttonRadius),
-                      ),
-                    ),
+                  child: FilledButton(
                     onPressed: () {
                       openSettingsLink(context, AppMetadata.repository);
                     },
@@ -108,12 +96,7 @@ class About extends StatelessWidget {
                             BlendMode.srcIn,
                           ),
                         ),
-                        Flexible(
-                          child: Text(
-                            context.loc.githubPage,
-                            style: context.textTheme.labelMedium,
-                          ),
-                        ),
+                        Flexible(child: Text(context.loc.githubPage)),
                       ],
                     ),
                   ),
