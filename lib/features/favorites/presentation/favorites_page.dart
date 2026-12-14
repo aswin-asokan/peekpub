@@ -1,7 +1,4 @@
-import 'dart:ui' show PointerDeviceKind;
-
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:m3e_loading_indicator/m3e_loading_indicator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
@@ -14,6 +11,7 @@ import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
+import 'package:trelza_peekpub/shared/widgets/app_pull_to_refresh.dart';
 import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
@@ -165,59 +163,46 @@ class _FavoritesPageState extends State<FavoritesPage> {
               _filter == _FavoriteFilter.forPackage(favorite));
     }).toList();
 
-    return M3EPullToRefreshIndicator(
-      indicatorBuilder: (_, progress, refreshing) =>
-          M3EContainedLoadingIndicator(
-            progress: refreshing ? null : progress,
-            semanticsLabel: loc.favoriteCheck,
-          ),
+    return AppPullToRefresh(
       onRefresh: packages.isEmpty ? cubit.reload : () => _check(context, cubit),
-      child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(
-          dragDevices: {
-            ...ScrollConfiguration.of(context).dragDevices,
-            PointerDeviceKind.mouse,
-          },
-        ),
-        child: CustomScrollView(
-          controller: _scroll,
-          physics: const AlwaysScrollableScrollPhysics(),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            if (visible.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyStateMessage(
-                  style: context.textTheme.bodySmall,
-                  message:
-                      packages.isEmpty &&
-                          query.isEmpty &&
-                          _filter == _FavoriteFilter.all
-                      ? loc.favoritesEmpty
-                      : loc.favoriteNoMatches,
-                ),
-              )
-            else
-              SliverList.builder(
-                itemCount: visible.length,
-                itemBuilder: (context, index) {
-                  final favorite = visible[index];
-                  return SelectableRow(
-                    value: favorite.name,
-                    key: ValueKey(favorite.id),
-                    child: _FavoriteCard(
-                      favorite: favorite,
-                      onOpen: () => widget.onPackageSelected(favorite.name),
-                      onRemove: cubit.remove,
-                      onMarkUpdated: _marking.contains(favorite.id)
-                          ? null
-                          : () => _markUpdated(cubit, favorite),
-                    ),
-                  );
-                },
+      child: CustomScrollView(
+        controller: _scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          if (visible.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyStateMessage(
+                style: context.textTheme.bodySmall,
+                message:
+                    packages.isEmpty &&
+                        query.isEmpty &&
+                        _filter == _FavoriteFilter.all
+                    ? loc.favoritesEmpty
+                    : loc.favoriteNoMatches,
               ),
-          ],
-        ),
+            )
+          else
+            SliverList.builder(
+              itemCount: visible.length,
+              itemBuilder: (context, index) {
+                final favorite = visible[index];
+                return SelectableRow(
+                  value: favorite.name,
+                  key: ValueKey(favorite.id),
+                  child: _FavoriteCard(
+                    favorite: favorite,
+                    onOpen: () => widget.onPackageSelected(favorite.name),
+                    onRemove: cubit.remove,
+                    onMarkUpdated: _marking.contains(favorite.id)
+                        ? null
+                        : () => _markUpdated(cubit, favorite),
+                  ),
+                );
+              },
+            ),
+        ],
       ),
     );
   }

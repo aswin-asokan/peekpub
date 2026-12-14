@@ -1,12 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/core/platform.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_page.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
@@ -29,6 +30,11 @@ import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
 GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
   final rootNavigator = GlobalKey<NavigatorState>();
   final homeNavigator = GlobalKey<NavigatorState>();
+  // Android's exit prompt originates above the branch navigators.
+  final listMessengers = List.generate(
+    4,
+    (_) => GlobalKey<ScaffoldMessengerState>(),
+  );
   final projectEditor = GlobalKey<ProjectEditorState>();
   final router = GoRouter(
     navigatorKey: rootNavigator,
@@ -47,6 +53,7 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => _AppShell(
+          listMessenger: listMessengers[navigationShell.currentIndex],
           location: state.uri,
           navigationShell: navigationShell,
           path: state.fullPath,
@@ -58,6 +65,7 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
               _listRoute(
                 path: '/',
                 name: 'home',
+                listMessenger: listMessengers[0],
                 list: (context) => Home(
                   onSearch: () => context.goNamed('search'),
                   onPackageSelected: (package) =>
@@ -84,6 +92,7 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
               _listRoute(
                 path: '/favorites',
                 name: 'favorites',
+                listMessenger: listMessengers[1],
                 list: (context) => FavoritesPage(
                   onPackageSelected: (name) => context.goNamed(
                     'favoritePackage',
@@ -99,6 +108,7 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
               _listRoute(
                 path: '/projects',
                 name: 'projects',
+                listMessenger: listMessengers[2],
                 list: (context) => ProjectsPage(
                   onSelectWhileEditing: (id) => projectEditor.currentState
                       ?.requestClose(openProjectId: id),
@@ -150,6 +160,7 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
               _listRoute(
                 path: '/settings',
                 name: 'settings',
+                listMessenger: listMessengers[3],
                 list: (context) => Settings(
                   onAppearance: () => context.goNamed('appearance'),
                   onNotifications: () =>
@@ -259,6 +270,7 @@ ShellRoute _listRoute({
   required String path,
   required String name,
   required WidgetBuilder list,
+  GlobalKey<ScaffoldMessengerState>? listMessenger,
   required List<RouteBase> routes,
   GlobalKey<NavigatorState>? parentNavigatorKey,
 }) {
@@ -277,6 +289,7 @@ ShellRoute _listRoute({
       _ => state.pathParameters['packageName'],
     };
     return ListDetailLayout(
+      listMessenger: listMessenger,
       selection: selection,
       onClear: () {
         if (!creatingFromPackage) context.goNamed(name);
@@ -351,11 +364,13 @@ Widget _buildPackagePage(GoRouterState state) {
 
 class _AppShell extends StatefulWidget {
   const _AppShell({
+    required this.listMessenger,
     required this.location,
     required this.navigationShell,
     required this.path,
   });
 
+  final GlobalKey<ScaffoldMessengerState> listMessenger;
   final Uri location;
   final StatefulNavigationShell navigationShell;
   final String? path;
@@ -384,7 +399,8 @@ class _AppShellState extends State<_AppShell> {
   void _confirmExit(bool didPop, Object? result) {
     if (didPop) return;
 
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger =
+        widget.listMessenger.currentState ?? ScaffoldMessenger.of(context);
     if (_exitTimer?.isActive ?? false) {
       _exitTimer?.cancel();
       messenger.removeCurrentSnackBar();
@@ -428,7 +444,7 @@ class _AppShellState extends State<_AppShell> {
           selectedIndex: navigationShell.currentIndex,
           onDestinationSelected: navigationShell.goBranch,
         );
-        return PopScope<Object?>(
+        final shell = PopScope<Object?>(
           canPop: !guardExit,
           onPopInvokedWithResult: guardExit ? _confirmExit : null,
           child: Scaffold(
@@ -453,6 +469,15 @@ class _AppShellState extends State<_AppShell> {
             ),
             bottomNavigationBar: showNavigation && !rail ? navigation : null,
           ),
+        );
+        if (!isDesktop) return shell;
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () {
+              unawaited(GoRouter.of(context).routerDelegate.popRoute());
+            },
+          },
+          child: shell,
         );
       },
     );

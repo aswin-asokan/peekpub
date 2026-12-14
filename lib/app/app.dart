@@ -1,14 +1,16 @@
 import 'dart:async';
 
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
+import 'package:trelza_peekpub/app/update_check_timer.dart';
 import 'package:trelza_peekpub/core/app_metadata.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/core/platform.dart';
 import 'package:trelza_peekpub/core/themes/dynamic_palette.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_background_checks.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.dart';
@@ -84,7 +86,11 @@ class _PeekPubAppState extends State<PeekPubApp> {
   }
 
   late final AppLifecycleListener _lifecycle;
-  Timer? _foregroundChecks;
+  late final _checks = UpdateCheckTimer(
+    desktop: isDesktop,
+    refresh: () => unawaited(_refreshFavorites()),
+    check: () => unawaited(_favorites.check()),
+  );
   bool _scheduling = false;
   bool _scheduled = false;
 
@@ -100,38 +106,23 @@ class _PeekPubAppState extends State<PeekPubApp> {
           AppLifecycleState.inactive || AppLifecycleState.paused => null,
         };
         if (event != null) widget.logger.record(event, LogOutcome.succeeded);
-        if (state == AppLifecycleState.resumed) {
-          _resumeFavoriteChecks();
-        } else {
-          _foregroundChecks?.cancel();
-          _foregroundChecks = null;
-        }
+        _checks.update(state);
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_initializeNotifications());
-      final lifecycleState = WidgetsBinding.instance.lifecycleState;
-      if (lifecycleState == null ||
-          lifecycleState == AppLifecycleState.resumed) {
-        _resumeFavoriteChecks();
+      if (!_checks.active) {
+        _checks.update(WidgetsBinding.instance.lifecycleState);
       }
     });
   }
 
-  void _resumeFavoriteChecks() {
-    if (_foregroundChecks != null) return;
-    _foregroundChecks = Timer.periodic(const Duration(minutes: 5), (_) {
-      unawaited(_favorites.check());
-    });
-    unawaited(_refreshFavorites());
-  }
-
   Future<void> _refreshFavorites() async {
     await _favorites.reload();
-    if (!mounted || _foregroundChecks == null) return;
+    if (!mounted || !_checks.active) return;
     unawaited(_favorites.check());
-    if (_notifications != null &&
+    if (supportsBackgroundChecks &&
         !_favorites.state.loadFailed &&
         !_scheduled &&
         !_scheduling) {
@@ -144,23 +135,12 @@ class _PeekPubAppState extends State<PeekPubApp> {
   Future<void> _initializeNotifications() async {
     final notifications = _notifications;
     if (notifications == null) return;
-    void openFavorites() {
-      if (mounted) _router.goNamed('favorites');
-    }
-
     try {
-      void openProjects() {
-        if (mounted) _router.goNamed('projects');
-      }
-
       await notifications.initialize(
-        onOpen: openFavorites,
-        onOpenProjects: openProjects,
+        onOpen: () => _openSummary('favorites'),
+        onOpenProjects: () => _openSummary('projects'),
       );
-      if (await notifications.launchedFromSummary()) openFavorites();
-      if (await notifications.launchedFromSummary(projects: true)) {
-        openProjects();
-      }
+      await notifications.openLaunchNotification();
     } catch (_) {
       widget.logger.record(
         LogEvent.favoriteNotifications,
@@ -170,10 +150,37 @@ class _PeekPubAppState extends State<PeekPubApp> {
     }
   }
 
+  Future<void> _openSummary(String route) async {
+    if (!mounted) return;
+    if (isDesktop) {
+      try {
+        await const MethodChannel('peekpub/window')
+            .invokeMethod<void>('present');
+      } catch (_) {
+        widget.logger.record(
+          LogEvent.notificationOpen,
+          LogOutcome.failed,
+          failure: LogFailure.unavailable,
+        );
+      }
+    }
+    if (!mounted) return;
+    final current = _router.routerDelegate.currentConfiguration;
+    // Replacing an editor route would bypass its discard confirmation.
+    if (current.fullPath
+        .split('/')
+        .any(const {'new', 'edit', 'new-project'}.contains)) {
+      widget.logger.record(LogEvent.notificationOpen, LogOutcome.cancelled);
+      return;
+    }
+    _router.goNamed(route);
+    widget.logger.record(LogEvent.notificationOpen, LogOutcome.succeeded);
+  }
+
   @override
   void dispose() {
     _lifecycle.dispose();
-    _foregroundChecks?.cancel();
+    _checks.stop();
     _client.close();
     unawaited(_favorites.close().whenComplete(_database.close));
     _router.dispose();

@@ -28,6 +28,8 @@ import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
+import '../platform_variants.dart';
+
 void main() {
   testWidgets(
     'width thresholds, rapid replacement and resizing retain one list and detail request',
@@ -107,6 +109,7 @@ void main() {
         findsOneWidget,
       );
     },
+    variant: mobileAndDesktop,
   );
 
   testWidgets(
@@ -278,6 +281,7 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     },
+    variant: mobileAndDesktop,
   );
 
   testWidgets('Android Back confirms before closing from a root tab', (

@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:m3e_loading_indicator/m3e_loading_indicator.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
@@ -18,6 +19,8 @@ import 'package:trelza_peekpub/l10n/app_localizations.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/update_status_colors.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
+
+import '../platform_variants.dart';
 
 import 'fake_log_store.dart';
 
@@ -103,6 +106,21 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+
+          if (exerciseFilters) {
+            final drag = await tester.startGesture(
+              tester.getCenter(find.byType(M3EPullToRefreshIndicator)),
+            );
+            await drag.moveBy(const Offset(0, 30));
+            await drag.moveBy(const Offset(0, 110));
+            await tester.pump();
+            expect(
+              tester.getSize(find.byType(M3EContainedLoadingIndicator)),
+              const Size.square(48),
+            );
+            await drag.cancel();
+            await tester.pumpAndSettle();
+          }
 
           final appBar = find.byType(AppBar);
           final searchField = find.descendant(
@@ -269,6 +287,7 @@ void main() {
             expect(find.text(loc.packageUpdateAvailable), findsNothing);
           }
         },
+        variant: mobileAndDesktop,
       );
     }
   }

@@ -10,13 +10,20 @@ Trelza PeekPub is a clean and lightweight pub.dev tracker app built to help deve
 - Quick access to pub.dev, documentation, and GitHub links
 - Clearly shows if a package is discontinued
 - Save packages offline in Favorites and see when a newer stable version is available
-- Enable optional update notifications on Android and iOS, where background checks run when the device allows
+- Choose Projects and Favorites alerts independently under **Settings → Notification settings** on Linux, macOS, Windows, Android and iOS
 - Organize dependencies in Projects by importing one or more `pubspec.yaml` files or entering project details manually
-- Check package releases, maintenance signals, and Flutter and Dart SDK versions from a project, with optional project package notifications on Android and iOS
-- Transfer saved packages between devices with **Import Favorites** and **Export Favorites** in Settings
-- Multi-language support (English, Spanish, Hindi, Malayalam)
+- Check package releases, maintenance signals, and Flutter and Dart SDK versions from a project
+- Transfer favorites and projects between devices under **Settings → Data & Backup**
 - Light and dark themes with a Dark mode switch in Settings (follows system preferences until you choose)
     
+### Desktop behavior
+
+PeekPub checks for due updates while running, including when minimized or behind another window. Checks stop when you quit and catch up when you reopen the app. No desktop startup service or scheduled task is required. Android and iOS continue to use OS-managed background checks.
+
+Select a notification to open Favorites or Projects. If you are editing a project, finish the edit first to avoid losing changes. Notification visibility and click actions depend on the desktop notification service and OS settings. Linux notification clicks require a running app. On macOS, grant permission when enabling an alert. On Windows, check system notification settings if banners are hidden.
+
+Use Tab and Enter to navigate, and Escape to leave a detail view. Under **Data & Backup**, choose a destination to save logs. On Windows and macOS you can then select **Share logs**. Linux users can attach the saved file manually. If sharing the app link is unavailable, choose **Copy link**.
+
 ### Creating a project
 
 In **Add Project**, choose **Normal** for one package or **Monorepo** for related packages. Use **Manual** to enter details or **Pubspec** to select manifests. Monorepos accept one or more files, including numbered copies such as `pubspec (1).yaml`. Each package needs a unique YAML `name`. Review the sections and tap **Save**.
@@ -43,6 +50,18 @@ flutter run
 ```
 
 The platform projects target Android API 24 or later, iOS 15 or later, and macOS 12 or later.
+
+### Desktop builds
+
+Run `flutter doctor -v` on the target host, then use the corresponding command.
+
+| Target | Toolchain | Command |
+| --- | --- | --- |
+| Linux | Flutter Linux toolchain with GTK 3, Clang, CMake, Ninja and pkg-config | `flutter build linux --release` |
+| macOS | Xcode and Flutter macOS tooling | `flutter build macos --release` |
+| Windows | Visual Studio with Desktop development with C++ and the Windows SDK | `flutter build windows --release` |
+
+Keep the entire release bundle together. On Linux, run `package_tracker` from the bundle in a graphical session with a notification daemon and an XDG file chooser portal. Optional desktop integration assumes the bundle is installed at `/opt/peekpub`. Install its `share/applications`, `share/dbus-1/services` and `share/pixmaps` entries in the corresponding XDG data directories. For a custom install location, adjust both `Exec` entries. D-Bus activation opens the app on request and does not schedule checks.
 
 When hosting the web build, serve `sqlite3.wasm` as `application/wasm` alongside `drift_worker.js`. When upgrading Drift, replace both web assets with the files from the matching Drift release. [Drift web setup](https://drift.simonbinder.eu/platforms/web/)
 

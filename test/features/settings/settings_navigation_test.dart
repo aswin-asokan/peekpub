@@ -13,6 +13,7 @@ import 'package:trelza_peekpub/features/settings/presentation/screens/settings.d
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 
 import '../favorites/fake_log_store.dart';
+import '../platform_variants.dart';
 
 void main() {
   testWidgets(
@@ -131,9 +132,45 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1200, 800));
       await tester.pumpAndSettle();
 
+      final left = tester.getRect(settings);
+      final right = tester.getRect(helpPage);
+      ScaffoldMessenger.of(tester.element(settings)).showSnackBar(
+        const SnackBar(
+          content: Text('List message'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      ScaffoldMessenger.of(tester.element(helpPage)).showSnackBar(
+        const SnackBar(
+          content: Text('Detail message'),
+          duration: Duration(seconds: 5),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      void expectInPane(String message, Rect pane) {
+        final bar = tester.getRect(find.widgetWithText(SnackBar, message));
+        expect(bar.left, pane.left);
+        expect(bar.right, pane.right);
+        expect(bar.bottom, pane.bottom);
+      }
+
+      expectInPane('List message', left);
+      expectInPane('Detail message', right);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Select a setting to view it here.'), findsOneWidget);
+      expectInPane('List message', left);
+      expectInPane('Detail message', right);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('List message'), findsNothing);
+      expectInPane('Detail message', right);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
     },
+    variant: mobileAndDesktop,
   );
 }

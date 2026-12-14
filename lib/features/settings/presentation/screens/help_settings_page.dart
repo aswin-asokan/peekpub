@@ -1,5 +1,6 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/core/platform.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
@@ -110,6 +111,7 @@ class HelpSettingsPage extends StatelessWidget {
             bullets: [
               loc.helpSettingsStep1,
               loc.helpSettingsStep2,
+              if (isDesktop) loc.desktopChecks,
               loc.helpSettingsStep3,
             ],
           ),
@@ -119,22 +121,25 @@ class HelpSettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: DetailAppBar(title: Text(loc.help)),
-      body: AppLayout(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppStyles.itemGap),
-            child: Column(
-              spacing: AppStyles.sectionGap,
-              children: [
-                CustomContainer(
-                  children: [
-                    Text(loc.helpIntro, style: context.textTheme.bodyMedium),
-                  ],
-                ),
-                for (final section in sections)
-                  _HelpSectionCard(section: section),
-              ],
+      body: SafeArea(
+        top: false,
+        child: AppLayout(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppStyles.itemGap),
+              child: Column(
+                spacing: AppStyles.sectionGap,
+                children: [
+                  CustomContainer(
+                    children: [
+                      Text(loc.helpIntro, style: context.textTheme.bodyMedium),
+                    ],
+                  ),
+                  for (final section in sections)
+                    _HelpSectionCard(section: section),
+                ],
+              ),
             ),
           ),
         ),

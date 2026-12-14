@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/core/platform.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_notifications_option.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/favorite_notifications_option.dart';
@@ -26,6 +27,11 @@ class NotificationSettingsPage extends StatelessWidget {
               if (context.read<ProjectsRepository?>() != null)
                 const ProjectNotificationsOption(),
               const FavoriteNotificationsOption(),
+              if (isDesktop)
+                Text(
+                  context.loc.desktopChecks,
+                  style: context.textTheme.bodySmall,
+                ),
             ],
           ),
         ),

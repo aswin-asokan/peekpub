@@ -37,6 +37,7 @@ import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/ui/update_status_colors.dart';
 
 import '../favorites/fake_log_store.dart';
+import '../platform_variants.dart';
 
 void main() {
   for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
@@ -245,38 +246,54 @@ void main() {
         },
       );
       expect(find.text(message), findsNothing);
-      final refresh = find.byTooltip('Check for updates');
-      await tester.tap(refresh);
+      expect(find.byIcon(Symbols.refresh_rounded), findsNothing);
+      final refresh = find.descendant(
+        of: find.byType(ProjectPage),
+        matching: find.byType(ListView),
+      );
+      await tester.drag(refresh, const Offset(0, 350));
       await tester.pumpAndSettle();
       expect(find.text(message), findsOneWidget);
       expect(requests, [false, true]);
-      await tester.tap(refresh);
+      await tester.drag(refresh, const Offset(0, 350));
       await tester.pumpAndSettle();
       expect(requests, [false, true, true]);
       await _finish(tester, repository);
     });
   }
 
-  testWidgets('project refresh hides content until metadata is ready', (
-    tester,
-  ) async {
-    final pending = Completer<FavoriteCheckOutcome>();
-    final repository = await _launch(
-      tester,
-      openProject: true,
-      refresh: ({required force}) async =>
-          force ? pending.future : FavoriteCheckOutcome.complete,
+  for (final details in [false, true]) {
+    testWidgets(
+      'pull to refresh keeps project ${details ? "details" : "list"} visible',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(400, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final pending = Completer<FavoriteCheckOutcome>();
+        final repository = await _launch(
+          tester,
+          project: ProjectDraft(name: 'Refresh project'),
+          openProject: details,
+          refresh: ({required force}) async =>
+              force ? pending.future : FavoriteCheckOutcome.complete,
+        );
+        await tester.drag(
+          find.byType(M3EPullToRefreshIndicator),
+          const Offset(0, 350),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        final indicator = find.byType(M3EContainedLoadingIndicator);
+        expect(tester.getSize(indicator), const Size.square(48));
+        expect(find.text('Refresh project'), findsOneWidget);
+        pending.complete(FavoriteCheckOutcome.failed);
+        await tester.pumpAndSettle();
+        expect(indicator, findsNothing);
+        expect(find.text('Could not check for updates.'), findsOneWidget);
+        expect(find.text('Refresh project'), findsOneWidget);
+        await _finish(tester, repository);
+      },
     );
-    await tester.tap(find.byTooltip('Check for updates'));
-    await tester.pump();
-    expect(find.byType(M3ELoadingIndicator), findsOneWidget);
-    expect(find.text('Refresh project'), findsNothing);
-    pending.complete(FavoriteCheckOutcome.complete);
-    await tester.pumpAndSettle();
-    expect(find.byType(M3ELoadingIndicator), findsNothing);
-    expect(find.text('Refresh project'), findsOneWidget);
-    await _finish(tester, repository);
-  });
+  }
 
   testWidgets('marks the selected project dependency as updated', (
     tester,
@@ -942,6 +959,31 @@ void main() {
     await _finish(tester, repository);
   });
 
+  testWidgets('Add Project clears the Android exit snackbar', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = await _launch(
+      tester,
+      textScaler: TextScaler.linear(1.6),
+    );
+    final fab = find.byType(FloatingActionButton);
+    final resting = tester.getRect(fab);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Press back again to close the app'), findsOneWidget);
+    expect(
+      tester.getRect(fab).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(SnackBar)).top),
+    );
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(tester.getRect(fab), resting);
+    await _finish(tester, repository);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('project import blocks navigation rail taps', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -1179,6 +1221,7 @@ void main() {
       );
       await _finish(tester, repository);
     },
+    variant: mobileAndDesktop,
   );
 
   testWidgets('back from package details returns to the project page', (

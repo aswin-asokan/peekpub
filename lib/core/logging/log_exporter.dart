@@ -10,7 +10,10 @@ class LogExporter {
 
   final AppLogger _logger;
 
-  Future<LogExportResult> save({required String title}) async {
+  Future<LogExportResult> save({
+    required String title,
+    void Function(Uri)? onSaved,
+  }) async {
     try {
       final contents = await _logger.snapshot();
       if (contents.isEmpty) return LogExportResult.empty;
@@ -25,6 +28,7 @@ class LogExporter {
         LogEvent.export,
         destination == null ? LogOutcome.cancelled : LogOutcome.succeeded,
       );
+      if (destination != null) onSaved?.call(destination);
       return destination == null
           ? LogExportResult.cancelled
           : LogExportResult.saved;

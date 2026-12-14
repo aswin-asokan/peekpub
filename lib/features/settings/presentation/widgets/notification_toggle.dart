@@ -35,12 +35,14 @@ class _NotificationToggleState extends State<NotificationToggle> {
     setState(() => _saving = true);
     final logger = context.read<AppLogger>();
     final option = widget;
+    var requesting = enabled;
     try {
       if (enabled) {
         final request =
             option.requestPermission ??
             context.read<FavoriteNotifications>().requestPermission;
         final granted = await request();
+        requesting = false;
         if (!mounted && !option.saveAfterDisposal) return;
         if (!granted) {
           logger.record(
@@ -64,7 +66,13 @@ class _NotificationToggleState extends State<NotificationToggle> {
         LogOutcome.failed,
         failure: LogFailure.unavailable,
       );
-      if (mounted) context.showMessage(context.loc.favoriteNotificationFailed);
+      if (mounted) {
+        context.showMessage(
+          requesting
+              ? context.loc.notificationsUnavailable
+              : context.loc.favoriteNotificationFailed,
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

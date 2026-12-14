@@ -126,3 +126,12 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+# Optional desktop integration for installations under /opt/peekpub.
+install(FILES "packaging/${APPLICATION_ID}.desktop"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/share/applications" COMPONENT Runtime)
+install(FILES "packaging/${APPLICATION_ID}.service"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/share/dbus-1/services" COMPONENT Runtime)
+install(FILES "../assets/logo/logo.png"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/share/pixmaps"
+  RENAME "${APPLICATION_ID}.png" COMPONENT Runtime)

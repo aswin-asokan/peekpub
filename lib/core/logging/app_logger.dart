@@ -28,6 +28,7 @@ enum LogEvent {
   favoriteRemove('Remove favorite'),
   favoriteCheck('Check favorite releases'),
   favoriteNotifications('Favorite notifications'),
+  notificationOpen('Open notification'),
   favoriteSchedule('Schedule favorite checks'),
   dataImport('Import app data'),
   dataExport('Export app data'),

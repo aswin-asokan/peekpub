@@ -6,12 +6,14 @@ class ListDetailLayout extends StatelessWidget {
   const ListDetailLayout({
     super.key,
     required this.list,
+    this.listMessenger,
     required this.detail,
     required this.selection,
     required this.onClear,
   });
 
   final Widget list;
+  final GlobalKey<ScaffoldMessengerState>? listMessenger;
   final Widget detail;
   final String? selection;
   final VoidCallback onClear;
@@ -55,7 +57,7 @@ class ListDetailLayout extends StatelessWidget {
                 child: ListSelection(
                   value: split ? selection : null,
                   onClear: onClear,
-                  child: list,
+                  child: ScaffoldMessenger(key: listMessenger, child: list),
                 ),
               ),
             ),
@@ -67,7 +69,9 @@ class ListDetailLayout extends StatelessWidget {
               child: Visibility(
                 maintainState: true,
                 visible: split || selection != null,
-                child: detail,
+                // Keep the snackbar host alive when the navigator returns to
+                // its empty detail page.
+                child: ScaffoldMessenger(child: Scaffold(body: detail)),
               ),
             ),
             if (split)

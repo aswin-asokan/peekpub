@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +18,7 @@ import 'package:trelza_peekpub/features/settings/presentation/widgets/favorite_n
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 
 import '../favorites/fake_log_store.dart';
+import '../platform_variants.dart';
 
 enum _Scenario { grant, deny, error, disable, writeFailure, dispose }
 
@@ -67,11 +70,17 @@ void main() {
     expect(find.text('Project notifications'), findsOneWidget);
     expect(find.text('Favorite update notifications'), findsOneWidget);
     expect(find.byType(Switch), findsNWidgets(2));
-    await tester.binding.handlePopRoute();
+    if (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS) {
+      await tester.binding.handlePopRoute();
+    } else {
+      expect(find.textContaining('even when minimized'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    }
     await tester.pumpAndSettle();
     expect(find.byType(Switch), findsNothing);
     expect(find.text('Notification settings'), findsOneWidget);
-  });
+  }, variant: mobileAndDesktop);
 
   for (final project in [false, true]) {
     final event = project
@@ -155,11 +164,11 @@ void main() {
             scenario == _Scenario.writeFailure;
         if (failed) {
           expect(
-            find.text(
-              denied
-                  ? loc.favoriteNotificationDenied
-                  : loc.favoriteNotificationFailed,
-            ),
+            find.text(switch (scenario) {
+              _Scenario.deny => loc.favoriteNotificationDenied,
+              _Scenario.error => loc.notificationsUnavailable,
+              _ => loc.favoriteNotificationFailed,
+            }),
             findsOneWidget,
           );
         }

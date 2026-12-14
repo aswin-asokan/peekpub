@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Trelza PeekPub
+Exec=/opt/peekpub/package_tracker
+Icon=com.example.package_tracker
+Terminal=false
+Categories=Development;
+DBusActivatable=true
+X-GNOME-UsesNotifications=true

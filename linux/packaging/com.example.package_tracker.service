@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=com.example.package_tracker
+Exec=/opt/peekpub/package_tracker

@@ -170,7 +170,12 @@ void main() {
 
     logger.record(LogEvent.startup, LogOutcome.succeeded);
     final snapshot = await logger.snapshot();
-    expect(await exporter.save(title: 'Export logs'), LogExportResult.saved);
+    final saved = <Uri>[];
+    expect(
+      await exporter.save(title: 'Export logs', onSaved: saved.add),
+      LogExportResult.saved,
+    );
+    expect(saved, [platform.destination]);
     expect(platform.calls, 1);
     expect(
       platform.fileName,
@@ -180,11 +185,15 @@ void main() {
 
     platform.destination = null;
     expect(
-      await exporter.save(title: 'Export logs'),
+      await exporter.save(title: 'Export logs', onSaved: saved.add),
       LogExportResult.cancelled,
     );
     platform.fail = true;
-    expect(await exporter.save(title: 'Export logs'), LogExportResult.failed);
+    expect(
+      await exporter.save(title: 'Export logs', onSaved: saved.add),
+      LogExportResult.failed,
+    );
+    expect(saved, hasLength(1));
     final logs = await logger.snapshot();
     expect(logs, contains('Export logs: cancelled'));
     expect(logs, contains('Export logs: failed'));

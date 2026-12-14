@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:trelza_peekpub/core/platform.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 
-bool get supportsFavoriteNotifications =>
+bool get supportsFavoriteNotifications => isDesktop || supportsBackgroundChecks;
+
+bool get supportsBackgroundChecks =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS);
@@ -34,29 +37,71 @@ final class FavoriteNotifications {
     }
   }
 
+  static const _darwin = DarwinInitializationSettings(
+    requestAlertPermission: false,
+    requestBadgePermission: false,
+    requestSoundPermission: false,
+  );
+
   Future<void> _initialize() async {
-    final success = await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('ic_favorite_update'),
-        iOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
+    final result = await _plugin.initialize(
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings('ic_favorite_update'),
+        iOS: _darwin,
+        macOS: _darwin,
+        linux: LinuxInitializationSettings(
+          defaultActionName: 'Open PeekPub',
+          defaultIcon: AssetsLinuxIcon('assets/logo/logo.png'),
+        ),
+        windows: const WindowsInitializationSettings(
+          appName: 'Trelza PeekPub',
+          appUserModelId: 'Trelza.PeekPub',
+          guid: 'a438ca44-ac6e-4217-bd2d-0a27ffdf1ab4',
         ),
       ),
-      onDidReceiveNotificationResponse: (response) {
-        if (response.payload == _payload) _onOpen?.call();
-        if (response.payload == _projectPayload) _onOpenProjects?.call();
-      },
+      onDidReceiveNotificationResponse: (response) => _open(response.payload),
     );
-    if (success != true) throw StateError('Unable to initialize notifications');
+    // On Apple platforms the result reports the permission request. Both
+    // plugins return false after registering when all prompts are deferred.
+    final apple =
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (result == null || (!apple && !result)) {
+      throw StateError('Unable to initialize notifications');
+    }
   }
 
-  Future<bool> launchedFromSummary({bool projects = false}) async {
+  Future<void> openLaunchNotification() async {
+    // Windows delivers cold starts through the same callback as warm clicks.
+    if (defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.windows) {
+      return;
+    }
     final launch = await _plugin.getNotificationAppLaunchDetails();
-    return launch?.didNotificationLaunchApp == true &&
-        launch?.notificationResponse?.payload ==
-            (projects ? _projectPayload : _payload);
+    if (launch?.didNotificationLaunchApp == true) {
+      _open(launch?.notificationResponse?.payload);
+    }
+  }
+
+  void _open(String? payload) {
+    if (payload == _payload) _onOpen?.call();
+    if (payload == _projectPayload) _onOpenProjects?.call();
+  }
+
+  MacOSFlutterLocalNotificationsPlugin? get _mac => _plugin
+      .resolvePlatformSpecificImplementation<
+        MacOSFlutterLocalNotificationsPlugin
+      >();
+
+  Future<bool> _linuxAvailable() async {
+    final linux = _plugin
+        .resolvePlatformSpecificImplementation<
+          LinuxFlutterLocalNotificationsPlugin
+        >();
+    if (linux == null) throw StateError('Missing notification service');
+    // Reading capabilities also verifies that the session daemon responds.
+    await linux.getCapabilities().timeout(const Duration(seconds: 5));
+    return true;
   }
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
@@ -76,6 +121,11 @@ final class FavoriteNotifications {
         await _android?.requestNotificationsPermission() == true,
       TargetPlatform.iOS =>
         await _ios?.requestPermissions(alert: true, sound: true) == true,
+      TargetPlatform.macOS =>
+        await _mac?.requestPermissions(alert: true, sound: true) == true,
+      TargetPlatform.linux => await _linuxAvailable(),
+      // Windows has no runtime permission prompt. Initialization registers the toast app.
+      TargetPlatform.windows => true,
       _ => false,
     };
   }
@@ -89,7 +139,11 @@ final class FavoriteNotifications {
           .firstOrNull;
       return channel?.importance != Importance.none;
     }
-    final permissions = await _ios?.checkPermissions();
+    if (defaultTargetPlatform == TargetPlatform.linux) return _linuxAvailable();
+    if (defaultTargetPlatform == TargetPlatform.windows) return true;
+    final permissions = defaultTargetPlatform == TargetPlatform.macOS
+        ? await _mac?.checkPermissions()
+        : await _ios?.checkPermissions();
     return permissions?.isEnabled == true &&
         permissions?.isAlertEnabled == true;
   }
@@ -119,6 +173,9 @@ final class FavoriteNotifications {
           importance: Importance.defaultImportance,
         ),
         iOS: const DarwinNotificationDetails(),
+        macOS: const DarwinNotificationDetails(),
+        linux: const LinuxNotificationDetails(),
+        windows: const WindowsNotificationDetails(),
       ),
       payload: projects ? _projectPayload : _payload,
     );

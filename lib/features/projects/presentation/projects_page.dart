@@ -20,6 +20,7 @@ import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
+import 'package:trelza_peekpub/shared/widgets/app_pull_to_refresh.dart';
 import 'package:trelza_peekpub/shared/widgets/app_bottom_sheet.dart';
 import 'package:trelza_peekpub/shared/widgets/detail_app_bar.dart';
 import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
@@ -32,6 +33,26 @@ import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 typedef RefreshProjectMetadata = Future<FavoriteCheckOutcome> Function({
   required bool force,
 });
+
+Future<void> _refreshProjects(
+  BuildContext context, {
+  required bool force,
+}) async {
+  FavoriteCheckOutcome outcome;
+  try {
+    outcome = await context.read<RefreshProjectMetadata>()(force: force);
+  } catch (_) {
+    outcome = FavoriteCheckOutcome.failed;
+  }
+  if (!context.mounted || !force) return;
+  final loc = context.loc;
+  context.showMessage(switch (outcome) {
+    FavoriteCheckOutcome.complete => null,
+    FavoriteCheckOutcome.partial => loc.favoriteCheckPartial,
+    FavoriteCheckOutcome.busy => loc.favoriteCheckBusy,
+    FavoriteCheckOutcome.failed => loc.favoriteCheckFailed,
+  });
+}
 
 enum _Creation { pubspec, manual }
 
@@ -176,57 +197,61 @@ class _ProjectsPageState extends State<ProjectsPage> {
             (member) => member.name.toLowerCase().contains(query),
           );
     }).toList();
-    return CustomScrollView(
-      controller: _scroll,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      slivers: [
-        if (visible.isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: EmptyStateMessage(
-              message: projects.isEmpty
-                  ? loc.projectEmpty
-                  : loc.projectNoMatches,
-              style: context.textTheme.bodySmall,
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                AppStyles.fabClearance,
+    return AppPullToRefresh(
+      onRefresh: () => _refreshProjects(context, force: true),
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        controller: _scroll,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          if (visible.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyStateMessage(
+                message: projects.isEmpty
+                    ? loc.projectEmpty
+                    : loc.projectNoMatches,
+                style: context.textTheme.bodySmall,
+                padding: const EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  AppStyles.fabClearance,
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.only(
+                top: AppStyles.itemGap,
+                bottom: AppStyles.fabClearance,
+              ),
+              sliver: SliverList.builder(
+                itemCount: visible.length,
+                itemBuilder: (context, index) {
+                  final project = visible[index];
+                  return SelectableRow(
+                    key: ValueKey(project.row.id),
+                    value: '${project.row.id}',
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: AppStyles.itemGap),
+                      child: ProjectOverviewCard(
+                        draft: project.draft,
+                        releases: releases,
+                        onOpen: _editing
+                            ? () => widget.onSelectWhileEditing(project.row.id)
+                            : () => context.goNamed(
+                                'project',
+                                pathParameters: {'id': '${project.row.id}'},
+                              ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.only(
-              top: AppStyles.itemGap,
-              bottom: AppStyles.fabClearance,
-            ),
-            sliver: SliverList.builder(
-              itemCount: visible.length,
-              itemBuilder: (context, index) {
-                final project = visible[index];
-                return SelectableRow(
-                  key: ValueKey(project.row.id),
-                  value: '${project.row.id}',
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: AppStyles.itemGap),
-                    child: ProjectOverviewCard(
-                      draft: project.draft,
-                      releases: releases,
-                      onOpen: _editing
-                          ? () => widget.onSelectWhileEditing(project.row.id)
-                          : () => context.goNamed(
-                              'project',
-                              pathParameters: {'id': '${project.row.id}'},
-                            ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -347,27 +372,27 @@ class _ProjectPageState extends State<ProjectPage> {
   late final _packages = _repository.watchPackages();
   late final _feeds = _repository.watchSdkFeeds();
   bool _busy = false;
+  bool _pullRefreshing = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_refresh(force: false));
+      if (mounted) {
+        unawaited(_run(() => _refreshProjects(context, force: false)));
+      }
     });
   }
 
-  Future<void> _refresh({bool force = true}) => _run(() async {
-    final outcome = await context.read<RefreshProjectMetadata>()(force: force);
-    if (!mounted || !force) return;
-    final loc = context.loc;
-    final message = switch (outcome) {
-      FavoriteCheckOutcome.complete => null,
-      FavoriteCheckOutcome.partial => loc.favoriteCheckPartial,
-      FavoriteCheckOutcome.busy => loc.favoriteCheckBusy,
-      FavoriteCheckOutcome.failed => loc.favoriteCheckFailed,
-    };
-    if (message != null) context.showMessage(message);
-  });
+  Future<void> _pullToRefresh() async {
+    if (_busy || _pullRefreshing) return;
+    setState(() => _pullRefreshing = true);
+    try {
+      await _refreshProjects(context, force: true);
+    } finally {
+      if (mounted) setState(() => _pullRefreshing = false);
+    }
+  }
 
   Future<void> _edit(SavedProject project, {bool reimport = false}) =>
       _run(() async {
@@ -404,7 +429,7 @@ class _ProjectPageState extends State<ProjectPage> {
   });
 
   Future<void> _run(Future<void> Function() action) async {
-    if (_busy) return;
+    if (_busy || _pullRefreshing) return;
     setState(() => _busy = true);
     try {
       await action();
@@ -433,14 +458,9 @@ class _ProjectPageState extends State<ProjectPage> {
           toolbarHeight: AppStyles.searchToolbarHeight,
           title: Text(loc.projectPageTitle),
           actions: [
-            if (project != null) ...[
-              IconButton(
-                icon: const Icon(Symbols.refresh_rounded),
-                tooltip: loc.projectRefresh,
-                onPressed: _busy ? null : _refresh,
-              ),
+            if (project != null)
               PopupMenuButton<_ProjectAction>(
-                enabled: !_busy,
+                enabled: !_busy && !_pullRefreshing,
                 onSelected: (action) => switch (action) {
                   _ProjectAction.edit => _edit(project),
                   _ProjectAction.reimport => _edit(project, reimport: true),
@@ -470,7 +490,6 @@ class _ProjectPageState extends State<ProjectPage> {
                   ),
                 ],
               ),
-            ],
           ],
         ),
         body: AppLayout(
@@ -497,61 +516,69 @@ class _ProjectPageState extends State<ProjectPage> {
                             feeds.connectionState == ConnectionState.waiting) {
                           return const Loading();
                         }
-                        return ListView(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          children: [
-                            if (packages.hasError || feeds.hasError)
-                              Text(
-                                loc.projectStorageFailed,
-                                style: context.textTheme.bodySmall,
-                              ),
-                            for (
-                              var i = 0;
-                              i < project.draft.members.length;
-                              i++
-                            )
-                              ProjectMemberSection(
-                                member: project.draft.members[i],
-                                headerCard: i == 0
-                                    ? _ProjectInfoCard(
-                                        project: project.draft,
-                                        version: memberVersion,
-                                      )
-                                    : null,
-                                onPackageSelected: (name) => context.goNamed(
-                                  'projectPackage',
-                                  pathParameters: {
-                                    'id': '${project.row.id}',
-                                    'packageName': name,
+                        return AppPullToRefresh(
+                          onRefresh: _pullToRefresh,
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            children: [
+                              if (packages.hasError || feeds.hasError)
+                                Text(
+                                  loc.projectStorageFailed,
+                                  style: context.textTheme.bodySmall,
+                                ),
+                              for (
+                                var i = 0;
+                                i < project.draft.members.length;
+                                i++
+                              )
+                                ProjectMemberSection(
+                                  member: project.draft.members[i],
+                                  headerCard: i == 0
+                                      ? _ProjectInfoCard(
+                                          project: project.draft,
+                                          version: memberVersion,
+                                        )
+                                      : null,
+                                  onPackageSelected: (name) => context.goNamed(
+                                    'projectPackage',
+                                    pathParameters: {
+                                      'id': '${project.row.id}',
+                                      'packageName': name,
+                                    },
+                                  ),
+                                  showMemberName:
+                                      project
+                                          .draft
+                                          .members[i]
+                                          .name
+                                          .isNotEmpty &&
+                                      (project.draft.isMonorepo ||
+                                          project.draft.members[i].name !=
+                                              project.draft.name),
+                                  showMemberVersion: project.draft.isMonorepo,
+                                  onMarkUpdated: (dependency, latest) => _run(
+                                    () => _repository.markPackageUpdated(
+                                      project.row,
+                                      memberName: project.draft.members[i].name,
+                                      packageName: dependency.name,
+                                      dev: dependency.dev,
+                                      latest: latest,
+                                    ),
+                                  ),
+                                  packages: {
+                                    for (final entry
+                                        in packages.data ?? <ProjectPackage>[])
+                                      entry.name: entry,
+                                  },
+                                  feeds: {
+                                    for (final feed
+                                        in feeds.data ?? <ProjectSdkFeed>[])
+                                      feed.name: feed,
                                   },
                                 ),
-                                showMemberName:
-                                    project.draft.members[i].name.isNotEmpty &&
-                                    (project.draft.isMonorepo ||
-                                        project.draft.members[i].name !=
-                                            project.draft.name),
-                                showMemberVersion: project.draft.isMonorepo,
-                                onMarkUpdated: (dependency, latest) => _run(
-                                  () => _repository.markPackageUpdated(
-                                    project.row,
-                                    memberName: project.draft.members[i].name,
-                                    packageName: dependency.name,
-                                    dev: dependency.dev,
-                                    latest: latest,
-                                  ),
-                                ),
-                                packages: {
-                                  for (final entry
-                                      in packages.data ?? <ProjectPackage>[])
-                                    entry.name: entry,
-                                },
-                                feeds: {
-                                  for (final feed
-                                      in feeds.data ?? <ProjectSdkFeed>[])
-                                    feed.name: feed,
-                                },
-                              ),
-                          ],
+                            ],
+                          ),
                         );
                       },
                     ),

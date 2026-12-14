@@ -14,7 +14,7 @@ import 'package:workmanager/workmanager.dart';
 const _taskId = 'com.trelza.peekpub.favorite-updates';
 
 Future<bool> scheduleFavoriteBackgroundChecks(AppLogger logger) async {
-  if (!supportsFavoriteNotifications) return false;
+  if (!supportsBackgroundChecks) return false;
   try {
     final workmanager = Workmanager();
     await workmanager.initialize(favoriteUpdateDispatcher);

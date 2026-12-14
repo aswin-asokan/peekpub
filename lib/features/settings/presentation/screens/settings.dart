@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:trelza_peekpub/core/app_metadata.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/core/platform.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
 import 'package:trelza_peekpub/features/settings/data/app_data_transfer.dart';
@@ -164,6 +166,11 @@ Future<void> _share(BuildContext context, AppLogger? logger) async {
       ShareResultStatus.dismissed => LogOutcome.cancelled,
       ShareResultStatus.unavailable => LogOutcome.unknown,
     });
+    if (context.mounted &&
+        isDesktop &&
+        result.status == ShareResultStatus.unavailable) {
+      _offerCopy(context, AppMetadata.name);
+    }
   } catch (_) {
     logger?.record(
       LogEvent.share,
@@ -171,8 +178,33 @@ Future<void> _share(BuildContext context, AppLogger? logger) async {
       failure: LogFailure.unavailable,
     );
     if (!context.mounted) return;
-    context.showMessage(context.loc.shareFailed);
+    if (isDesktop) {
+      _offerCopy(context, context.loc.shareFailed);
+    } else {
+      context.showMessage(context.loc.shareFailed);
+    }
   }
+}
+
+void _offerCopy(BuildContext context, String message) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(message),
+      action: SnackBarAction(
+        label: context.loc.copyLink,
+        onPressed: () async {
+          try {
+            await Clipboard.setData(
+              const ClipboardData(text: AppMetadata.releases),
+            );
+            if (context.mounted) context.showMessage(context.loc.linkCopied);
+          } catch (_) {
+            if (context.mounted) context.showMessage(context.loc.shareFailed);
+          }
+        },
+      ),
+    ),
+  );
 }
 
 Rect? _shareOrigin(BuildContext context) {
