@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
@@ -16,7 +17,8 @@ class ProjectIcon extends StatelessWidget {
     final fallback = ColoredBox(
       color: colors.primaryContainer,
       child: Icon(
-        Icons.folder,
+        Symbols.folder_rounded,
+        fill: 1,
         size: size * .6,
         color: colors.onPrimaryContainer,
       ),

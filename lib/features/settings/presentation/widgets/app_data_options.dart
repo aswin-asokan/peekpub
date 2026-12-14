@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
 import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
@@ -77,13 +77,15 @@ class _AppDataOptionsState extends State<AppDataOptions> {
     spacing: AppStyles.settingsGroupGap,
     children: [
       SettingsOptions(
-        icon: HugeIcons.strokeRoundedUpload01,
+        icon: Symbols.upload_rounded,
         title: context.loc.importData,
+        showChevron: false,
         onTap: _busy ? null : _import,
       ),
       SettingsOptions(
-        icon: HugeIcons.strokeRoundedDownload01,
+        icon: Symbols.download_rounded,
         title: context.loc.exportData,
+        showChevron: false,
         onTap: _busy ? null : _export,
       ),
     ],

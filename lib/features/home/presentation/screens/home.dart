@@ -7,6 +7,7 @@ import 'package:trelza_peekpub/features/home/presentation/widgets/package_catego
 import 'package:trelza_peekpub/features/home/presentation/widgets/package_list_body.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
 import 'package:trelza_peekpub/shared/widgets/search_app_bar.dart';
 import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
@@ -86,6 +87,7 @@ class _HomeViewState extends State<_HomeView> {
         listenWhen: (previous, current) =>
             previous.category != current.category,
         listener: (context, state) {
+          ListSelection.clear(context);
           if (_scrollController.hasClients) _scrollController.jumpTo(0);
         },
         builder: (context, state) => AppLayout(

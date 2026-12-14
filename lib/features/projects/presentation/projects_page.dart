@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
@@ -18,10 +19,13 @@ import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
 import 'package:trelza_peekpub/shared/widgets/app_bottom_sheet.dart';
+import 'package:trelza_peekpub/shared/widgets/detail_app_bar.dart';
 import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
 import 'package:trelza_peekpub/shared/widgets/metadata_badge.dart';
+import 'package:trelza_peekpub/shared/widgets/outlined_card.dart';
 import 'package:trelza_peekpub/shared/widgets/search_app_bar.dart';
 import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
@@ -34,7 +38,9 @@ enum _Creation { pubspec, manual }
 typedef _CreationChoice = ({_Creation source, bool isMonorepo});
 
 class ProjectsPage extends StatefulWidget {
-  const ProjectsPage({super.key});
+  const ProjectsPage({super.key, required this.onSelectWhileEditing});
+
+  final ValueChanged<int> onSelectWhileEditing;
 
   @override
   State<ProjectsPage> createState() => _ProjectsPageState();
@@ -47,6 +53,13 @@ class _ProjectsPageState extends State<ProjectsPage> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
   bool _opening = false;
+
+  bool get _editing =>
+      _opening ||
+      const {
+        'editProject',
+        'editProjectSearch',
+      }.contains(GoRouterState.of(context).topRoute?.name);
 
   @override
   void dispose() {
@@ -72,9 +85,9 @@ class _ProjectsPageState extends State<ProjectsPage> {
         previous: null as SavedProject?,
         replaced: <String>[],
       );
-      final id = await context.pushNamed<int>('projectEditor', extra: input);
+      final id = await context.pushNamed<int>('newProject', extra: input);
       if (mounted && id != null) {
-        await context.pushNamed<void>('project', pathParameters: {'id': '$id'});
+        context.goNamed('project', pathParameters: {'id': '$id'});
       }
     } finally {
       if (mounted) setState(() => _opening = false);
@@ -91,6 +104,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
           hint: loc.projectSearch,
           controller: _search,
           onChanged: (_) {
+            if (!_editing) ListSelection.clear(context);
             if (_scroll.hasClients) _scroll.jumpTo(0);
             setState(() {});
           },
@@ -99,8 +113,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
       floatingActionButton: _projects == null
           ? null
           : FloatingActionButton.extended(
-              onPressed: _opening ? null : _create,
-              icon: const Icon(Icons.add),
+              onPressed: _editing ? null : _create,
+              icon: const Icon(Symbols.add_rounded),
               label: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: MediaQuery.sizeOf(context).width * .65,
@@ -131,10 +145,16 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   if (projects == null) return const Loading();
                   return StreamBuilder(
                     stream: _packages,
-                    builder: (context, packages) => _buildProjects(projects, {
-                      for (final release in packages.data ?? <ProjectPackage>[])
-                        release.name: release,
-                    }),
+                    builder: (context, packages) {
+                      if (packages.connectionState == ConnectionState.waiting) {
+                        return const Loading();
+                      }
+                      return _buildProjects(projects, {
+                        for (final release
+                            in packages.data ?? <ProjectPackage>[])
+                          release.name: release,
+                      });
+                    },
                   );
                 },
               ),
@@ -151,6 +171,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
     final visible = projects.where((project) {
       final draft = project.draft;
       return draft.name.toLowerCase().contains(query) ||
+          draft.description.toLowerCase().contains(query) ||
           draft.members.any(
             (member) => member.name.toLowerCase().contains(query),
           );
@@ -185,15 +206,20 @@ class _ProjectsPageState extends State<ProjectsPage> {
               itemCount: visible.length,
               itemBuilder: (context, index) {
                 final project = visible[index];
-                return Padding(
+                return SelectableRow(
                   key: ValueKey(project.row.id),
-                  padding: const EdgeInsets.only(bottom: AppStyles.itemGap),
-                  child: ProjectOverviewCard(
-                    draft: project.draft,
-                    releases: releases,
-                    onOpen: () => context.pushNamed(
-                      'project',
-                      pathParameters: {'id': '${project.row.id}'},
+                  value: '${project.row.id}',
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: AppStyles.itemGap),
+                    child: ProjectOverviewCard(
+                      draft: project.draft,
+                      releases: releases,
+                      onOpen: _editing
+                          ? () => widget.onSelectWhileEditing(project.row.id)
+                          : () => context.goNamed(
+                              'project',
+                              pathParameters: {'id': '${project.row.id}'},
+                            ),
                     ),
                   ),
                 );
@@ -255,7 +281,7 @@ class _ProjectCreationSheetState extends State<_ProjectCreationSheet> {
                   for (final (mode, icon, title, description) in [
                     (
                       _Creation.pubspec,
-                      Icons.upload_file,
+                      Symbols.upload_file_rounded,
                       loc.projectPubspec,
                       _monorepo
                           ? loc.projectMonoImport
@@ -263,7 +289,7 @@ class _ProjectCreationSheetState extends State<_ProjectCreationSheet> {
                     ),
                     (
                       _Creation.manual,
-                      Icons.edit_outlined,
+                      Symbols.edit_rounded,
                       loc.projectManual,
                       loc.projectManualDescription,
                     ),
@@ -286,7 +312,10 @@ class _ProjectCreationSheetState extends State<_ProjectCreationSheet> {
                           color: muted,
                         ),
                       ),
-                      trailing: Icon(Icons.chevron_right, color: accent),
+                      trailing: Icon(
+                        Symbols.chevron_right_rounded,
+                        color: accent,
+                      ),
                       onTap: () => Navigator.pop(context, (
                         source: mode,
                         isMonorepo: _monorepo,
@@ -353,11 +382,14 @@ class _ProjectPageState extends State<ProjectPage> {
         final (draft: draft, replaced: replaced) = imported == null
             ? (draft: project.draft, replaced: <String>[])
             : project.draft.mergeReimport(imported);
-        await context.pushNamed<int>(
+        final selectedId = await context.pushNamed<int>(
           'editProject',
           pathParameters: {'id': '${project.row.id}'},
           extra: (draft: draft, previous: project, replaced: replaced),
         );
+        if (mounted && selectedId != null && selectedId != widget.id) {
+          context.goNamed('project', pathParameters: {'id': '$selectedId'});
+        }
       });
 
   Future<void> _remove() => _run(() async {
@@ -397,38 +429,13 @@ class _ProjectPageState extends State<ProjectPage> {
           ? null
           : project.draft.members.single.version;
       return Scaffold(
-        appBar: projectAppBar(
-          title: LayoutBuilder(
-            builder: (context, constraints) => Row(
-              spacing: AppStyles.smallGap,
-              children: [
-                if (project != null && constraints.maxWidth >= 112)
-                  ProjectIcon(project.draft.iconPng, size: 28),
-                Flexible(
-                  child: Text(
-                    project?.draft.name ?? loc.projects,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.titleMedium,
-                  ),
-                ),
-                if (memberVersion != null && memberVersion.isNotEmpty)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: constraints.maxWidth * .42,
-                    ),
-                    child: Tooltip(
-                      message: memberVersion,
-                      child: MetadataBadge(memberVersion, maxLines: 1),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        appBar: DetailAppBar(
+          toolbarHeight: AppStyles.searchToolbarHeight,
+          title: Text(loc.projectPageTitle),
           actions: [
             if (project != null) ...[
               IconButton(
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(Symbols.refresh_rounded),
                 tooltip: loc.projectRefresh,
                 onPressed: _busy ? null : _refresh,
               ),
@@ -479,68 +486,75 @@ class _ProjectPageState extends State<ProjectPage> {
                             style: context.textTheme.bodySmall,
                           ),
                         ))
-                : Column(
-                    children: [
-                      if (_busy) const LinearProgressIndicator(),
-                      Expanded(
-                        child: StreamBuilder(
-                          stream: _packages,
-                          builder: (context, packages) => StreamBuilder(
-                            stream: _feeds,
-                            builder: (context, feeds) => ListView(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              children: [
-                                if (packages.hasError || feeds.hasError)
-                                  Text(
-                                    loc.projectStorageFailed,
-                                    style: context.textTheme.bodySmall,
+                : StreamBuilder(
+                    stream: _packages,
+                    builder: (context, packages) => StreamBuilder(
+                      stream: _feeds,
+                      builder: (context, feeds) {
+                        if (_busy ||
+                            packages.connectionState ==
+                                ConnectionState.waiting ||
+                            feeds.connectionState == ConnectionState.waiting) {
+                          return const Loading();
+                        }
+                        return ListView(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          children: [
+                            if (packages.hasError || feeds.hasError)
+                              Text(
+                                loc.projectStorageFailed,
+                                style: context.textTheme.bodySmall,
+                              ),
+                            for (
+                              var i = 0;
+                              i < project.draft.members.length;
+                              i++
+                            )
+                              ProjectMemberSection(
+                                member: project.draft.members[i],
+                                headerCard: i == 0
+                                    ? _ProjectInfoCard(
+                                        project: project.draft,
+                                        version: memberVersion,
+                                      )
+                                    : null,
+                                onPackageSelected: (name) => context.goNamed(
+                                  'projectPackage',
+                                  pathParameters: {
+                                    'id': '${project.row.id}',
+                                    'packageName': name,
+                                  },
+                                ),
+                                showMemberName:
+                                    project.draft.members[i].name.isNotEmpty &&
+                                    (project.draft.isMonorepo ||
+                                        project.draft.members[i].name !=
+                                            project.draft.name),
+                                showMemberVersion: project.draft.isMonorepo,
+                                onMarkUpdated: (dependency, latest) => _run(
+                                  () => _repository.markPackageUpdated(
+                                    project.row,
+                                    memberName: project.draft.members[i].name,
+                                    packageName: dependency.name,
+                                    dev: dependency.dev,
+                                    latest: latest,
                                   ),
-                                for (final member in project.draft.members)
-                                  ProjectMemberSection(
-                                    member: member,
-                                    onPackageSelected: (name) =>
-                                        context.pushNamed(
-                                          'projectPackage',
-                                          pathParameters: {
-                                            'id': '${project.row.id}',
-                                            'packageName': name,
-                                          },
-                                        ),
-                                    showMemberName:
-                                        member.name.isNotEmpty &&
-                                        (project.draft.isMonorepo ||
-                                            member.name != project.draft.name),
-                                    showMemberVersion: project.draft.isMonorepo,
-                                    onMarkUpdated: _busy
-                                        ? null
-                                        : (dependency, latest) => _run(
-                                            () =>
-                                                _repository.markPackageUpdated(
-                                                  project.row,
-                                                  memberName: member.name,
-                                                  packageName: dependency.name,
-                                                  dev: dependency.dev,
-                                                  latest: latest,
-                                                ),
-                                          ),
-                                    packages: {
-                                      for (final entry
-                                          in packages.data ??
-                                              <ProjectPackage>[])
-                                        entry.name: entry,
-                                    },
-                                    feeds: {
-                                      for (final feed
-                                          in feeds.data ?? <ProjectSdkFeed>[])
-                                        feed.name: feed,
-                                    },
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                                ),
+                                packages: {
+                                  for (final entry
+                                      in packages.data ?? <ProjectPackage>[])
+                                    entry.name: entry,
+                                },
+                                feeds: {
+                                  for (final feed
+                                      in feeds.data ?? <ProjectSdkFeed>[])
+                                    feed.name: feed,
+                                },
+                              ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
           ),
         ),
@@ -550,6 +564,51 @@ class _ProjectPageState extends State<ProjectPage> {
 }
 
 enum _ProjectAction { edit, reimport, remove }
+
+class _ProjectInfoCard extends StatelessWidget {
+  const _ProjectInfoCard({required this.project, required this.version});
+
+  final ProjectDraft project;
+  final String? version;
+
+  @override
+  Widget build(BuildContext context) {
+    final memberVersion = version;
+    return OutlinedCard(
+      padding: AppStyles.cardPadding,
+      spacing: AppStyles.rowGap,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppStyles.languageGap,
+          children: [
+            ProjectIcon(project.iconPng, size: 48),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppStyles.smallGap,
+                children: [
+                  Text(project.name, style: context.textTheme.titleLarge),
+                  if (memberVersion != null && memberVersion.isNotEmpty)
+                    MetadataBadge(memberVersion),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (project.description.isNotEmpty) ...[
+          const Divider(height: 1),
+          Text(
+            project.description,
+            style: context.textTheme.bodySmall?.copyWith(
+              color: context.mutedTextColor,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
 
 Future<ProjectDraft?> _readPubspecs(
   BuildContext context, {

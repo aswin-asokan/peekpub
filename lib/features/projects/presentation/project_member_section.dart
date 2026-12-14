@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/projects/data/project_sdk_service.dart';
@@ -20,6 +21,7 @@ class ProjectMemberSection extends StatelessWidget {
     required this.packages,
     required this.feeds,
     required this.onMarkUpdated,
+    this.headerCard,
   });
 
   final ProjectMember member;
@@ -29,6 +31,7 @@ class ProjectMemberSection extends StatelessWidget {
   final Map<String, ProjectPackage> packages;
   final Map<String, ProjectSdkFeed> feeds;
   final void Function(ProjectDependency, String)? onMarkUpdated;
+  final Widget? headerCard;
 
   @override
   Widget build(BuildContext context) {
@@ -72,26 +75,18 @@ class ProjectMemberSection extends StatelessWidget {
                   stale: dart?.stale ?? false,
                 ),
               ];
-              final minCardWidth =
-                  10 * MediaQuery.textScalerOf(context).scale(14);
-              if (sdkCards.length == 2 &&
-                  constraints.maxWidth >=
-                      2 * minCardWidth + AppStyles.itemGap) {
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppStyles.itemGap,
-                    children: [
-                      for (final card in sdkCards) Expanded(child: card),
-                    ],
-                  ),
+              final header = headerCard;
+              if (header != null) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppStyles.itemGap,
+                  children: [
+                    header,
+                    _sdkCardsLayout(context, constraints, sdkCards),
+                  ],
                 );
               }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppStyles.itemGap,
-                children: sdkCards,
-              );
+              return _sdkCardsLayout(context, constraints, sdkCards);
             },
           ),
           for (final (title, entries) in [
@@ -125,6 +120,29 @@ class ProjectMemberSection extends StatelessWidget {
               ),
         ],
       ),
+    );
+  }
+
+  Widget _sdkCardsLayout(
+    BuildContext context,
+    BoxConstraints constraints,
+    List<Widget> sdkCards,
+  ) {
+    final minCardWidth = 10 * MediaQuery.textScalerOf(context).scale(14);
+    if (sdkCards.length == 2 &&
+        constraints.maxWidth >= 2 * minCardWidth + AppStyles.itemGap) {
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppStyles.itemGap,
+          children: [for (final card in sdkCards) Expanded(child: card)],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppStyles.itemGap,
+      children: sdkCards,
     );
   }
 }
@@ -164,7 +182,7 @@ class _SdkCard extends StatelessWidget {
                 child: const FlutterLogo(size: 26),
               )
             else
-              Icon(Icons.code, color: accent),
+              Icon(Symbols.code_rounded, color: accent),
           ],
         ),
         if (version.isEmpty)
@@ -235,7 +253,7 @@ class _DependencyCard extends StatelessWidget {
             ),
             if (pub)
               Icon(
-                Icons.chevron_right,
+                Symbols.chevron_right_rounded,
                 color: context.textTheme.bodySmall?.color,
               ),
           ],

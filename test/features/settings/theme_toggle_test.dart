@@ -8,7 +8,7 @@ import 'package:trelza_peekpub/core/themes/dark_theme.dart';
 import 'package:trelza_peekpub/core/themes/dynamic_palette.dart';
 import 'package:trelza_peekpub/core/themes/light_theme.dart';
 import 'package:trelza_peekpub/features/settings/presentation/cubit/theme_cubit.dart';
-import 'package:trelza_peekpub/features/settings/presentation/screens/settings.dart';
+import 'package:trelza_peekpub/features/settings/presentation/screens/appearance_settings_page.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_toggle.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 
@@ -48,7 +48,7 @@ void main() {
                     supportedLocales: AppLocalizations.supportedLocales,
                     localizationsDelegates:
                         AppLocalizations.localizationsDelegates,
-                    home: Settings(onLanguage: () {}, onAbout: () {}),
+                    home: const AppearanceSettingsPage(),
                   );
                 },
               ),
@@ -59,7 +59,7 @@ void main() {
       }
 
       final label = find.text('Dynamic colors');
-      final settings = find.byType(Settings);
+      final settings = find.byType(AppearanceSettingsPage);
       ColorScheme scheme() => Theme.of(tester.element(settings)).colorScheme;
       await pump(null, null);
       expect(label, findsNothing);
@@ -129,7 +129,7 @@ void main() {
               themeMode: mode,
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
-              home: Settings(onLanguage: () {}, onAbout: () {}),
+              home: const AppearanceSettingsPage(),
             ),
           ),
         ),
@@ -147,17 +147,9 @@ void main() {
       expect(label, findsOneWidget);
       expect(switchValue(), isFalse);
       final darkModeRow = find.ancestor(of: label, matching: find.byType(Row));
-      final languageRow = find.ancestor(
-        of: find.text('Language'),
-        matching: find.byType(Row),
-      );
       expect(
         tester.getSize(darkModeRow).height,
-        tester.getSize(languageRow).height,
-      );
-      expect(
-        tester.getTopLeft(label).dx,
-        tester.getTopLeft(find.text('Language')).dx,
+        greaterThanOrEqualTo(kMinInteractiveDimension),
       );
       expect(
         tester.getSize(toggle).height,

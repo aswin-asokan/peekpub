@@ -4,6 +4,8 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:m3e_loading_indicator/m3e_loading_indicator.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
@@ -27,6 +29,86 @@ import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
 void main() {
+  testWidgets(
+    'width thresholds, rapid replacement and resizing retain one list and detail request',
+    (tester) async {
+      final home = _Packages();
+      final details = _PendingDetails();
+      final router = createAppRouter();
+      addTearDown(router.dispose);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<PackageRepository>.value(value: home),
+            RepositoryProvider<PackageDetailsRepository>.value(value: details),
+          ],
+          child: MaterialApp.router(
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            routerConfig: router,
+          ),
+        ),
+      );
+      for (final width in [599, 600, 800, 959, 960]) {
+        await tester.binding.setSurfaceSize(
+          Size(width.toDouble(), width == 600 ? 320 : 800),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(NavigationRail),
+          width >= 600 ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byType(NavigationBar),
+          width < 600 ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.text('Select a package to view its details.'),
+          width >= 960 ? findsOneWidget : findsNothing,
+        );
+      }
+      expect(home.queries, ['']);
+      expect(details.names, isEmpty);
+      await tester.tap(find.text(' package 0'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text(' package 1'));
+      await tester.pump();
+      await tester.tap(find.text(' package 1').first);
+      await tester.pump();
+      expect(details.names, [' package 0', ' package 1']);
+      details.pending.last.complete(_metadata());
+      await tester.pumpAndSettle();
+      details.pending.first.complete(null);
+      await tester.pumpAndSettle();
+      final page = find.byType(PackagePage);
+      final element = tester.element(page);
+      expect(tester.widget<PackagePage>(page).packageName, ' package 1');
+      expect(find.text('Cannot fetch package info'), findsNothing);
+      await tester.binding.setSurfaceSize(const Size(400, 800));
+      await tester.pumpAndSettle();
+      expect(find.byType(ListCard), findsNothing);
+      expect(tester.element(page), same(element));
+      await tester.binding.setSurfaceSize(const Size(1440, 800));
+      await tester.pumpAndSettle();
+      expect(tester.element(page), same(element));
+      expect(find.byType(ListCard), findsWidgets);
+      expect(details.names, hasLength(2));
+      expect(home.queries, ['']);
+      final trending = find.byKey(const ValueKey(PackageCategory.trending));
+      await tester.ensureVisible(trending);
+      await tester.pumpAndSettle();
+      await tester.tap(trending);
+      await tester.pumpAndSettle();
+      expect(page, findsNothing);
+      expect(
+        find.text('Select a package to view its details.'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets(
     'Favorites opens with release details and restores its tab after details',
     (tester) async {
@@ -104,7 +186,10 @@ void main() {
       details.pending.single.complete(entry);
       await tester.pumpAndSettle();
       final detailsCard = tester.getRect(find.byType(CustomContainer).first);
-      final addHeart = find.widgetWithIcon(IconButton, Icons.favorite_border);
+      final addHeart = find.widgetWithIcon(
+        IconButton,
+        Symbols.favorite_rounded,
+      );
       expect(
         tester.widget<IconButton>(addHeart).color,
         Theme.of(tester.element(addHeart)).colorScheme.error,
@@ -136,7 +221,7 @@ void main() {
       );
       expect(favoriteCard.left, detailsCard.left);
       expect(favoriteCard.width, detailsCard.width);
-      expect(find.byIcon(Icons.refresh), findsNothing);
+      expect(find.byIcon(Symbols.refresh_rounded), findsNothing);
       await tester.drag(find.byType(CustomScrollView), const Offset(0, 360));
       await tester.pumpAndSettle();
       expect(releaseChecks, 1);
@@ -171,8 +256,22 @@ void main() {
       expect(favorites.state.packages?.single.savedVersion, '2.1.0');
       expect(find.text('v2.1.0'), findsOneWidget);
       expect(markUpdated, findsNothing);
-      await tester.tap(find.byTooltip('Remove $name from favorites'));
+      await tester.binding.setSurfaceSize(const Size(1440, 800));
       await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pump();
+      details.pending.last.complete(entry);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomScrollView), findsWidgets);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(PackagePage),
+          matching: find.byTooltip('Remove $name from favorites'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PackagePage), findsNothing);
+      expect(find.text(loc.selectPackage), findsOneWidget);
       expect(
         find.text('Save a package from its details page to find it here.'),
         findsOneWidget,
@@ -256,7 +355,6 @@ void main() {
     await tester.pumpAndSettle();
     final appBar = find.byType(AppBar);
     final navBar = find.byType(NavigationBar);
-    final navBarElement = tester.element(navBar);
     final searchLauncher = find.descendant(
       of: appBar,
       matching: find.text('Search'),
@@ -330,17 +428,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(home.queries, ['', '']);
     expect(find.text('Enter at least 2 characters to search.'), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(M3ELoadingIndicator), findsNothing);
     await tester.enterText(find.byType(TextField), 'qu');
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(M3ELoadingIndicator), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 400));
     expect(home.queries, ['', '']);
     await tester.enterText(find.byType(TextField), 'query');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 499));
     expect(home.queries, ['', '']);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(M3ELoadingIndicator), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pumpAndSettle();
     FocusManager.instance.primaryFocus?.unfocus();
@@ -356,7 +454,9 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(1440, 800));
     await tester.pumpAndSettle();
     final field = tester.getRect(searchField);
-    expect(field.size, Size(860, launcherRect.height));
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(field.size, Size(520, launcherRect.height));
+    expect(find.text('Select a package to view its details.'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Results')).dy,
       greaterThan(field.bottom),
@@ -379,13 +479,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(PackagePage), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(M3ELoadingIndicator), findsOneWidget);
     expect(details.names, [name]);
 
     await tester.tap(
       find.descendant(
         of: find.byType(PackagePage),
-        matching: find.byType(BackButton),
+        matching: find.byType(CloseButton),
       ),
     );
     await tester.pumpAndSettle();
@@ -406,6 +506,8 @@ void main() {
       PackageCategory.trending,
       null,
     ]);
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    await tester.pumpAndSettle();
     final clearSearch = find.byTooltip('Clear search');
     expect(clearSearch, findsOneWidget);
     await tester.tap(clearSearch);
@@ -436,7 +538,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/settings');
     expect(tester.widget<NavigationBar>(navBar).selectedIndex, 3);
-    expect(tester.element(navBar), same(navBarElement));
     expect(find.byType(BackButton), findsNothing);
     expect(
       tester

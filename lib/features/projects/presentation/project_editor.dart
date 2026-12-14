@@ -3,18 +3,20 @@ import 'dart:convert';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/projects/data/project_icon_picker.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
-import 'package:trelza_peekpub/features/projects/presentation/project_controls.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_icon.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
+import 'package:trelza_peekpub/shared/widgets/detail_app_bar.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
 import 'package:trelza_peekpub/shared/widgets/metadata_badge.dart';
 import 'package:trelza_peekpub/shared/widgets/outlined_card.dart';
@@ -31,10 +33,10 @@ class ProjectEditor extends StatefulWidget {
   final ProjectEditorInput input;
 
   @override
-  State<ProjectEditor> createState() => _ProjectEditorState();
+  State<ProjectEditor> createState() => ProjectEditorState();
 }
 
-class _ProjectEditorState extends State<ProjectEditor> {
+class ProjectEditorState extends State<ProjectEditor> {
   late final _initial = jsonEncode(widget.input.draft.toJson());
   late final _draft = ProjectDraft.fromJson(
     jsonDecode(_initial) as Map<String, dynamic>,
@@ -42,6 +44,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
   final _latestVersions = <String, String>{};
   final _versionControllers = <ProjectDependency, TextEditingController>{};
   StreamSubscription<Object>? _packagesSubscription;
+  bool _waitingForPackages = true;
   bool _saving = false;
   bool _pickingIcon = false;
   bool _confirming = false;
@@ -53,20 +56,37 @@ class _ProjectEditorState extends State<ProjectEditor> {
     _packagesSubscription = context
         .read<ProjectsRepository?>()
         ?.watchPackages()
-        .listen((packages) {
-          if (!mounted) return;
-          var changed = false;
-          for (final entry in packages) {
-            final latest = entry.latest;
-            if (latest != null &&
-                latest.isNotEmpty &&
-                _latestVersions[entry.name] != latest) {
-              _latestVersions[entry.name] = latest;
-              changed = true;
+        .listen(
+          (packages) {
+            if (!mounted) return;
+            var changed = false;
+            for (final entry in packages) {
+              final latest = entry.latest;
+              if (latest != null &&
+                  latest.isNotEmpty &&
+                  _latestVersions[entry.name] != latest) {
+                _latestVersions[entry.name] = latest;
+                changed = true;
+              }
             }
-          }
-          if (changed) setState(() {});
-        });
+            if (changed || _waitingForPackages) {
+              setState(() => _waitingForPackages = false);
+            }
+          },
+          onError: (Object _) {
+            if (!mounted) return;
+            _finishLoading();
+            context.showMessage(context.loc.projectStorageFailed);
+          },
+          onDone: _finishLoading,
+        );
+    if (_packagesSubscription == null) _waitingForPackages = false;
+  }
+
+  void _finishLoading() {
+    if (mounted && _waitingForPackages) {
+      setState(() => _waitingForPackages = false);
+    }
   }
 
   @override
@@ -85,8 +105,10 @@ class _ProjectEditorState extends State<ProjectEditor> {
       );
 
   Future<void> _add(ProjectMember member) async {
+    final route = GoRouterState.of(context);
     final package = await context.pushNamed<PackageInfo>(
-      'projectDependencySearch',
+      '${route.name}Search',
+      pathParameters: route.pathParameters,
     );
     if (!mounted || package == null) return;
     if (member.dependencies.any((entry) => entry.name == package.name)) {
@@ -180,7 +202,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
     }
   }
 
-  Future<void> _back() async {
+  Future<void> requestClose({int? openProjectId}) async {
     if (_saving || _confirming || _closing) return;
     if (jsonEncode(_draft.toJson()) != _initial) {
       _confirming = true;
@@ -192,7 +214,13 @@ class _ProjectEditorState extends State<ProjectEditor> {
       _confirming = false;
       if (!mounted || !discard) return;
     }
-    _close();
+    if (openProjectId != null) {
+      // A dependency search may still be above this draft in the detail pane.
+      final editor = ModalRoute.of(context);
+      if (editor == null || !editor.isActive) return;
+      Navigator.of(context).popUntil((route) => route == editor);
+    }
+    _close(openProjectId);
   }
 
   void _close([int? result]) {
@@ -210,25 +238,26 @@ class _ProjectEditorState extends State<ProjectEditor> {
         if (didPop) {
           _closing = true;
         } else {
-          _back();
+          requestClose();
         }
       },
       child: Scaffold(
-        appBar: projectAppBar(
-          leading: BackButton(onPressed: _back),
+        appBar: DetailAppBar(
+          toolbarHeight: AppStyles.searchToolbarHeight,
+          onClose: requestClose,
+          showBackButton: widget.input.previous != null,
           title: Text(
             widget.input.previous == null ? loc.projectNew : loc.projectEdit,
-            style: context.textTheme.titleMedium,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
           actions: [
             Padding(
-              padding: const EdgeInsetsDirectional.only(
-                end: AppStyles.feedbackInset,
+              padding: EdgeInsetsDirectional.only(
+                end: PaneMode.isSplit(context) ? 0 : AppStyles.feedbackInset,
               ),
               child: FilledButton(
-                onPressed: _saving || _pickingIcon ? null : _save,
+                onPressed: _waitingForPackages || _saving || _pickingIcon
+                    ? null
+                    : _save,
                 child: Text(loc.projectSave),
               ),
             ),
@@ -236,92 +265,107 @@ class _ProjectEditorState extends State<ProjectEditor> {
         ),
         body: AppLayout(
           child: DeferredRouteBody(
-            builder: (context) => CustomScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.only(top: AppStyles.feedbackInset),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _EditorCard(
-                          children: [
-                            Row(
-                              spacing: AppStyles.smallGap,
-                              children: [
-                                ProjectIcon(_draft.iconPng, size: 48),
-                                Flexible(
-                                  child: TextButton(
-                                    onPressed: _saving || _pickingIcon
-                                        ? null
-                                        : _chooseIcon,
-                                    child: Text(
-                                      _draft.iconPng == null
-                                          ? loc.projectChooseIcon
-                                          : loc.projectChangeIcon,
+            builder: (context) {
+              if (_waitingForPackages) return const Loading();
+              return CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.only(
+                      top: AppStyles.feedbackInset,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _EditorCard(
+                            children: [
+                              Row(
+                                spacing: AppStyles.smallGap,
+                                children: [
+                                  ProjectIcon(_draft.iconPng, size: 48),
+                                  Flexible(
+                                    child: TextButton(
+                                      onPressed: _saving || _pickingIcon
+                                          ? null
+                                          : _chooseIcon,
+                                      child: Text(
+                                        _draft.iconPng == null
+                                            ? loc.projectChooseIcon
+                                            : loc.projectChangeIcon,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                if (_draft.iconPng != null)
-                                  IconButton(
-                                    tooltip: loc.projectRemoveIcon,
-                                    onPressed: _saving || _pickingIcon
-                                        ? null
-                                        : () => setState(
-                                            () => _draft.iconPng = null,
-                                          ),
-                                    icon: const Icon(Icons.close),
-                                  ),
-                              ],
-                            ),
-                            _field(
-                              loc.projectName,
-                              _draft.name,
-                              (value) => _draft.name = value,
-                            ),
-                            if (!_draft.isMonorepo)
-                              ..._memberFields(_draft.members.single),
-                          ],
-                        ),
-                        if (widget.input.replaced.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              top: AppStyles.sectionGap,
-                            ),
-                            child: Text(
-                              [
-                                loc.projectReimportReview,
-                                ...widget.input.replaced,
-                              ].join('\n'),
-                              style: context.textTheme.bodySmall,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                for (final member in _draft.members) ..._memberSlivers(member),
-                if (_draft.isMonorepo)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: AppStyles.sectionGap),
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.add),
-                        label: Text(loc.projectAddMember),
-                        onPressed: _saving
-                            ? null
-                            : () => setState(
-                                () => _draft.members.add(ProjectMember()),
+                                  if (_draft.iconPng != null)
+                                    IconButton(
+                                      tooltip: loc.projectRemoveIcon,
+                                      onPressed: _saving || _pickingIcon
+                                          ? null
+                                          : () => setState(
+                                              () => _draft.iconPng = null,
+                                            ),
+                                      icon: const Icon(Symbols.close_rounded),
+                                    ),
+                                ],
                               ),
+                              _field(
+                                loc.projectName,
+                                _draft.name,
+                                (value) => _draft.name = value,
+                              ),
+                              _field(
+                                loc.projectInfo,
+                                _draft.description,
+                                (value) => _draft.description = value,
+                                maxLines: 4,
+                              ),
+                              if (!_draft.isMonorepo)
+                                ..._memberFields(_draft.members.single),
+                            ],
+                          ),
+                          if (widget.input.replaced.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppStyles.sectionGap,
+                              ),
+                              child: Text(
+                                [
+                                  loc.projectReimportReview,
+                                  ...widget.input.replaced,
+                                ].join('\n'),
+                                style: context.textTheme.bodySmall,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: AppStyles.feedbackInset),
-                ),
-              ],
-            ),
+                  for (final member in _draft.members)
+                    ..._memberSlivers(member),
+                  if (_draft.isMonorepo)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          top: AppStyles.sectionGap,
+                        ),
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Symbols.add_rounded),
+                          label: Text(loc.projectAddMember),
+                          onPressed: _saving
+                              ? null
+                              : () => setState(
+                                  () => _draft.members.add(ProjectMember()),
+                                ),
+                        ),
+                      ),
+                    ),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppStyles.feedbackInset),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -356,7 +400,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
                             onPressed: _saving
                                 ? null
                                 : () => _removeMember(member),
-                            icon: const Icon(Icons.delete_outline),
+                            icon: const Icon(Symbols.delete_rounded),
                           ),
                       ],
                     ),
@@ -383,7 +427,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
                     ],
                   ),
                   FilledButton.tonalIcon(
-                    icon: const Icon(Icons.add),
+                    icon: const Icon(Symbols.add_rounded),
                     label: Text(loc.projectAddDependency),
                     onPressed: _saving ? null : () => _add(member),
                   ),
@@ -415,7 +459,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
                     IconButton(
                       tooltip: loc.projectRemoveDependency,
                       color: context.accentColor,
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Symbols.close_rounded),
                       onPressed: _saving
                           ? null
                           : () => setState(() {
@@ -527,6 +571,8 @@ class _ProjectEditorState extends State<ProjectEditor> {
     ValueChanged<String> change, {
     TextEditingController? controller,
     String? error,
+    int minLines = 1,
+    int? maxLines = 1,
   }) {
     final muted = context.mutedTextColor;
     final accent = context.accentColor;
@@ -539,6 +585,8 @@ class _ProjectEditorState extends State<ProjectEditor> {
       controller: controller,
       initialValue: controller == null ? initial : null,
       enabled: !_saving,
+      minLines: minLines,
+      maxLines: maxLines,
       cursorColor: accent,
       style: context.textTheme.bodyMedium?.copyWith(
         color: context.textTheme.bodySmall?.color,

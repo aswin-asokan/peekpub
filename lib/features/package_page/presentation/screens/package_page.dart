@@ -12,6 +12,7 @@ import 'package:trelza_peekpub/features/projects/presentation/add_to_projects_bu
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
+import 'package:trelza_peekpub/shared/widgets/detail_app_bar.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
 
@@ -35,7 +36,7 @@ class PackagePage extends StatelessWidget {
         packageName,
       ),
       child: Scaffold(
-        appBar: AppBar(
+        appBar: DetailAppBar(
           title: Text(context.loc.packagePageTitle),
           actions: [
             Builder(

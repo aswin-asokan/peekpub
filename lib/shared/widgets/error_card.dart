@@ -1,4 +1,4 @@
-import 'package:hugeicons/hugeicons.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
@@ -20,8 +20,8 @@ class ErrorCard extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          HugeIcon(
-            icon: HugeIcons.strokeRoundedAlert02,
+          Icon(
+            Symbols.warning_rounded,
             color: context.colorScheme.primary,
             size: AppStyles.feedbackIconSize,
           ),

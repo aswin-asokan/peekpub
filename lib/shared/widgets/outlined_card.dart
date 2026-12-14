@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
 
 class OutlinedCard extends StatelessWidget {
   const OutlinedCard({
@@ -21,6 +23,8 @@ class OutlinedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final selected = SelectableRow.isSelected(context);
+    final colors = context.colorScheme;
     final content = Padding(
       padding: padding,
       child: Column(
@@ -29,10 +33,19 @@ class OutlinedCard extends StatelessWidget {
         children: children,
       ),
     );
+    final interactive = onTap == null
+        ? content
+        : InkWell(onTap: onTap, child: content);
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: clipBehavior,
-      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+      shape: selected
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppStyles.cardRadius),
+              side: BorderSide(color: colors.primary, width: 1.5),
+            )
+          : null,
+      child: interactive,
     );
   }
 }

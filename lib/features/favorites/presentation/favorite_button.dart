@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
@@ -42,7 +43,7 @@ class _FavoriteButtonState extends State<FavoriteButton> {
           ? context.loc.favoriteRemove(widget.name)
           : context.loc.favoriteAdd(widget.name),
       color: context.colorScheme.error,
-      icon: Icon(saved ? Icons.favorite : Icons.favorite_border),
+      icon: Icon(Symbols.favorite_rounded, fill: saved ? 1 : 0),
       onPressed: _saving || (!saved && widget.onAdd == null) ? null : _toggle,
     );
   }

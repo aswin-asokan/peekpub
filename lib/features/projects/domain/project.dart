@@ -134,6 +134,7 @@ Uint8List? _readIcon(Object? value) {
 final class ProjectDraft {
   ProjectDraft({
     this.name = '',
+    this.description = '',
     List<ProjectMember>? members,
     this.importedFromPubspec = false,
     this.iconPng,
@@ -142,6 +143,7 @@ final class ProjectDraft {
        members = members ?? [ProjectMember()];
 
   String name;
+  String description;
   Uint8List? iconPng;
   final List<ProjectMember> members;
   final bool importedFromPubspec;
@@ -153,6 +155,7 @@ final class ProjectDraft {
         .toList();
     return ProjectDraft(
       name: json['name'] as String,
+      description: json['description'] as String? ?? '',
       members: members,
       iconPng: _readIcon(json['iconPng']),
       isMonorepo: json['isMonorepo'] as bool?,
@@ -165,6 +168,7 @@ final class ProjectDraft {
 
   Map<String, Object> toJson() => {
     'name': name,
+    if (description.isNotEmpty) 'description': description,
     'importedFromPubspec': importedFromPubspec,
     if (iconPng case final icon?) 'iconPng': base64Encode(icon),
     'isMonorepo': isMonorepo,
@@ -219,6 +223,7 @@ final class ProjectDraft {
     replaced.addAll(incoming.keys);
     final draft = ProjectDraft(
       name: name,
+      description: description.isNotEmpty ? description : imported.description,
       members: merged,
       iconPng: iconPng,
       isMonorepo: isMonorepo,

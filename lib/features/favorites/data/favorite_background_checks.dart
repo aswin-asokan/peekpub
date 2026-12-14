@@ -1,6 +1,5 @@
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/core/logging/log_store_native.dart'
     if (dart.library.js_interop) 'package:trelza_peekpub/core/logging/log_store_web.dart';
@@ -9,7 +8,6 @@ import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.d
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
 import 'package:trelza_peekpub/features/projects/data/project_checker.dart';
-import 'package:trelza_peekpub/features/settings/data/shared_preferences_locale_repository.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -50,15 +48,12 @@ void favoriteUpdateDispatcher() {
     final notifications = FavoriteNotifications();
     try {
       final pubDev = PubDevService(client, logger: logger);
-      Future<bool> summary(int count, {bool projects = false}) async {
-        final preferences = await SharedPreferences.getInstance();
-        final language = SharedPreferencesLocaleRepository(preferences).read();
-        return notifications.showSummary(
-          lookupAppLocalizations(Locale(language.code)),
-          count,
-          projects: projects,
-        );
-      }
+      Future<bool> summary(int count, {bool projects = false}) =>
+          notifications.showSummary(
+            lookupAppLocalizations(const Locale('en')),
+            count,
+            projects: projects,
+          );
 
       final projects = ProjectChecker(
         database,

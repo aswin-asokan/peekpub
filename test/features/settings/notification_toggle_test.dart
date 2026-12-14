@@ -4,6 +4,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/app/app_router.dart';
+import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
@@ -18,6 +20,59 @@ import '../favorites/fake_log_store.dart';
 enum _Scenario { grant, deny, error, disable, writeFailure, dispose }
 
 void main() {
+  testWidgets('Notification settings opens both options and supports back', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final logger = AppLogger(FakeLogStore());
+    final db = _Database(_Scenario.grant);
+    addTearDown(db.close);
+    final cubit = FavoritesCubit(
+      db,
+      FavoriteUpdateChecker(
+        database: db,
+        logger: logger,
+        readRelease: (_) async => throw StateError('unexpected network'),
+      ),
+      logger,
+    );
+    addTearDown(cubit.close);
+    await cubit.reload();
+    final router = createAppRouter(initialLocation: '/settings');
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider.value(value: logger),
+          RepositoryProvider.value(value: FavoriteNotifications()),
+          RepositoryProvider<ProjectsRepository>.value(
+            value: _Projects(db, logger),
+          ),
+        ],
+        child: BlocProvider.value(
+          value: cubit,
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNothing);
+    await tester.tap(find.text('Notification settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Project notifications'), findsOneWidget);
+    expect(find.text('Favorite update notifications'), findsOneWidget);
+    expect(find.byType(Switch), findsNWidgets(2));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNothing);
+    expect(find.text('Notification settings'), findsOneWidget);
+  });
+
   for (final project in [false, true]) {
     final event = project
         ? LogEvent.projectNotifications

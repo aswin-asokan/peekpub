@@ -1,5 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:hugeicons/hugeicons.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.dart';
@@ -72,7 +72,7 @@ class _NotificationToggleState extends State<NotificationToggle> {
 
   @override
   Widget build(BuildContext context) => SettingsToggle(
-    icon: HugeIcons.strokeRoundedNotification01,
+    icon: Symbols.notifications_rounded,
     title: widget.title,
     value: widget.value ?? false,
     onChanged: _saving || widget.value == null ? null : _change,

@@ -91,5 +91,39 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'AppBar keeps surface color when scrolled under in $palette ${theme.brightness}',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              appBar: AppBar(title: const Text('Title')),
+              body: ListView.builder(
+                itemCount: 40,
+                itemBuilder: (_, index) =>
+                    SizedBox(height: 60, child: Text('Item $index')),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        Material appBarMaterial() => tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byType(AppBar),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+
+        expect(appBarMaterial().color, theme.colorScheme.surface);
+        await tester.drag(find.byType(ListView), const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(appBarMaterial().color, theme.colorScheme.surface);
+      },
+    );
   }
 }

@@ -5,6 +5,7 @@ Future<T?> showAppBottomSheet<T>({
   required WidgetBuilder builder,
 }) => showModalBottomSheet<T>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   builder: builder,

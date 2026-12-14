@@ -27,5 +27,4 @@ abstract final class AppStyles {
   static const actionIconSize = 20.0;
   static const feedbackIconSize = 48.0;
   static const settingsLogoHeight = 100.0;
-  static const aboutLogoHeight = 90.0;
 }

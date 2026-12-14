@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
@@ -9,6 +10,7 @@ import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/widgets/app_bottom_sheet.dart';
+import 'package:trelza_peekpub/shared/widgets/loading.dart';
 
 class AddToProjectsButton extends StatelessWidget {
   const AddToProjectsButton({super.key, required this.package, this.version});
@@ -23,7 +25,7 @@ class AddToProjectsButton extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return IconButton(
-      icon: const Icon(Icons.create_new_folder_outlined),
+      icon: const Icon(Symbols.create_new_folder_rounded),
       tooltip: context.loc.projectAddTo,
       onPressed: () async {
         final result =
@@ -37,8 +39,10 @@ class AddToProjectsButton extends StatelessWidget {
             );
         if (!context.mounted || result == null || !result.create) return;
         final initialVersion = result.useLatest ? (version ?? '') : '';
+        final route = GoRouterState.of(context);
         final id = await context.pushNamed<int>(
-          'projectEditor',
+          '${route.name}Editor',
+          pathParameters: route.pathParameters,
           extra: (
             draft: ProjectDraft(
               members: [
@@ -137,6 +141,9 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
         child: FutureBuilder(
           future: _projects,
           builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Loading();
+            }
             final projects = snapshot.data;
             return Padding(
               padding: AppStyles.sheetPadding,
@@ -146,17 +153,12 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
                 spacing: AppStyles.rowGap,
                 children: [
                   Text(loc.projectAddTo, style: context.projectSheetTitle),
-                  if (snapshot.hasError)
+                  if (snapshot.hasError || projects == null)
                     TextButton(
                       onPressed: () => setState(
                         () => _projects = widget.repository.loadProjects(),
                       ),
                       child: Text(loc.retry),
-                    )
-                  else if (projects == null)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: CircularProgressIndicator()),
                     )
                   else if (projects.isEmpty) ...[
                     if (latest != null && latest.isNotEmpty)

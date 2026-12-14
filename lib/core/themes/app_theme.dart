@@ -20,8 +20,10 @@ ThemeData buildAppTheme(Brightness brightness, ColorScheme? dynamicScheme) {
     extensions: [StatusColors.forBrightness(brightness)],
     materialTapTargetSize: MaterialTapTargetSize.padded,
     visualDensity: VisualDensity.standard,
-    appBarTheme: const AppBarThemeData(
+    appBarTheme: AppBarThemeData(
       centerTitle: true,
+      backgroundColor: colors.surface,
+      surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
     ),
     cardTheme: CardThemeData(

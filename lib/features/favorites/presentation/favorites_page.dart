@@ -1,6 +1,7 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:m3e_loading_indicator/m3e_loading_indicator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
@@ -12,6 +13,7 @@ import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
 import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
@@ -46,6 +48,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
   }
 
   void _resetList() {
+    ListSelection.clear(context);
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
@@ -78,6 +81,21 @@ class _FavoritesPageState extends State<FavoritesPage> {
     final cubit = context.watch<FavoritesCubit?>();
     final state = cubit?.state;
     final packages = state?.packages;
+    final selected = ListSelection.maybeOf(context)?.value;
+    final active = TickerMode.valuesOf(context).enabled;
+    if (active &&
+        selected != null &&
+        packages != null &&
+        !packages.any((item) => item.name == selected)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            TickerMode.valuesOf(context).enabled &&
+            ModalRoute.isCurrentOf(context) == true &&
+            ListSelection.maybeOf(context)?.value == selected) {
+          ListSelection.clear(context);
+        }
+      });
+    }
     final loc = context.loc;
     return Scaffold(
       appBar: SearchAppBar(
@@ -147,8 +165,12 @@ class _FavoritesPageState extends State<FavoritesPage> {
               _filter == _FavoriteFilter.forPackage(favorite));
     }).toList();
 
-    return RefreshIndicator(
-      semanticsLabel: loc.favoriteCheck,
+    return M3EPullToRefreshIndicator(
+      indicatorBuilder: (_, progress, refreshing) =>
+          M3EContainedLoadingIndicator(
+            progress: refreshing ? null : progress,
+            semanticsLabel: loc.favoriteCheck,
+          ),
       onRefresh: packages.isEmpty ? cubit.reload : () => _check(context, cubit),
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(
@@ -180,14 +202,17 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 itemCount: visible.length,
                 itemBuilder: (context, index) {
                   final favorite = visible[index];
-                  return _FavoriteCard(
+                  return SelectableRow(
+                    value: favorite.name,
                     key: ValueKey(favorite.id),
-                    favorite: favorite,
-                    onOpen: () => widget.onPackageSelected(favorite.name),
-                    onRemove: cubit.remove,
-                    onMarkUpdated: _marking.contains(favorite.id)
-                        ? null
-                        : () => _markUpdated(cubit, favorite),
+                    child: _FavoriteCard(
+                      favorite: favorite,
+                      onOpen: () => widget.onPackageSelected(favorite.name),
+                      onRemove: cubit.remove,
+                      onMarkUpdated: _marking.contains(favorite.id)
+                          ? null
+                          : () => _markUpdated(cubit, favorite),
+                    ),
                   );
                 },
               ),
@@ -217,7 +242,6 @@ enum _FavoriteFilter {
 
 class _FavoriteCard extends StatelessWidget {
   const _FavoriteCard({
-    super.key,
     required this.favorite,
     required this.onOpen,
     required this.onRemove,

@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_page.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/presentation/screens/home.dart';
@@ -12,17 +15,21 @@ import 'package:trelza_peekpub/features/home/presentation/screens/package_search
 import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_editor.dart';
 import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
-import 'package:trelza_peekpub/features/settings/presentation/screens/about.dart';
-import 'package:trelza_peekpub/features/settings/presentation/screens/lang_page.dart';
+import 'package:trelza_peekpub/features/settings/presentation/screens/appearance_settings_page.dart';
+import 'package:trelza_peekpub/features/settings/presentation/screens/data_settings_page.dart';
+import 'package:trelza_peekpub/features/settings/presentation/screens/help_settings_page.dart';
+import 'package:trelza_peekpub/features/settings/presentation/screens/notification_settings_page.dart';
 import 'package:trelza_peekpub/features/settings/presentation/screens/settings.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
-
-const _projectEditRoute = '/projects/:id/edit';
-const _projectPackageRoute = '/projects/:id/packages/:packageName';
+import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
+import 'package:trelza_peekpub/shared/ui/responsive_layout.dart';
+import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
 
 GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
   final rootNavigator = GlobalKey<NavigatorState>();
+  final homeNavigator = GlobalKey<NavigatorState>();
+  final projectEditor = GlobalKey<ProjectEditorState>();
   final router = GoRouter(
     navigatorKey: rootNavigator,
     initialLocation: initialLocation,
@@ -42,62 +49,31 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
         builder: (context, state, navigationShell) => _AppShell(
           location: state.uri,
           navigationShell: navigationShell,
-          showNavigation:
-              state.fullPath != _projectEditRoute &&
-              state.fullPath != _projectPackageRoute,
+          path: state.fullPath,
         ),
         branches: [
           StatefulShellBranch(
+            navigatorKey: homeNavigator,
             routes: [
-              GoRoute(
+              _listRoute(
                 path: '/',
                 name: 'home',
-                builder: (context, state) => Home(
-                  onPackageSelected: (package) => context.goNamed(
-                    'package',
-                    pathParameters: {'packageName': package.name},
-                    extra: _packageExtra(package),
-                  ),
+                list: (context) => Home(
                   onSearch: () => context.goNamed('search'),
+                  onPackageSelected: (package) =>
+                      _selectPackage(context, 'package', package),
                 ),
                 routes: [
-                  GoRoute(
-                    parentNavigatorKey: rootNavigator,
+                  _packageRoute('package'),
+                  _listRoute(
+                    parentNavigatorKey: homeNavigator,
                     path: 'search',
                     name: 'search',
-                    pageBuilder: (context, state) => CustomTransitionPage<void>(
-                      key: state.pageKey,
-                      name: state.name,
-                      transitionDuration: const Duration(milliseconds: 260),
-                      reverseTransitionDuration: const Duration(
-                        milliseconds: 260,
-                      ),
-                      transitionsBuilder:
-                          (context, animation, secondaryAnimation, child) {
-                            if (MediaQuery.disableAnimationsOf(context)) {
-                              return child;
-                            }
-                            return FadeTransition(
-                              opacity: animation.drive(
-                                CurveTween(curve: Curves.easeOut),
-                              ),
-                              child: child,
-                            );
-                          },
-                      child: PackageSearch(
-                        onPackageSelected: (package) => context.pushNamed(
-                          'package',
-                          pathParameters: {'packageName': package.name},
-                          extra: _packageExtra(package),
-                        ),
-                      ),
+                    list: (context) => PackageSearch(
+                      onPackageSelected: (package) =>
+                          _selectPackage(context, 'searchPackage', package),
                     ),
-                  ),
-                  GoRoute(
-                    parentNavigatorKey: rootNavigator,
-                    path: 'packages/:packageName',
-                    name: 'package',
-                    builder: (context, state) => _buildPackagePage(state),
+                    routes: [_packageRoute('searchPackage')],
                   ),
                 ],
               ),
@@ -105,36 +81,43 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _listRoute(
                 path: '/favorites',
                 name: 'favorites',
-                builder: (context, state) => FavoritesPage(
-                  onPackageSelected: (name) => context.pushNamed(
-                    'package',
+                list: (context) => FavoritesPage(
+                  onPackageSelected: (name) => context.goNamed(
+                    'favoritePackage',
                     pathParameters: {'packageName': name},
                   ),
                 ),
+                routes: [_packageRoute('favoritePackage')],
               ),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _listRoute(
                 path: '/projects',
                 name: 'projects',
-                builder: (context, state) => const ProjectsPage(),
+                list: (context) => ProjectsPage(
+                  onSelectWhileEditing: (id) => projectEditor.currentState
+                      ?.requestClose(openProjectId: id),
+                ),
                 routes: [
+                  _dependencySearchRoute('new/search', 'newProjectSearch'),
+                  _creationRoute('new', 'newProject', editorKey: projectEditor),
                   GoRoute(
                     path: ':id',
                     name: 'project',
                     builder: (context, state) => ProjectPage(
+                      key: ValueKey(state.pathParameters['id']),
                       id: int.tryParse(state.pathParameters['id'] ?? ''),
                     ),
                     routes: [
-                      GoRoute(
-                        path: 'packages/:packageName',
-                        name: 'projectPackage',
-                        builder: (context, state) => _buildPackagePage(state),
+                      _packageRoute('projectPackage'),
+                      _dependencySearchRoute(
+                        'edit/search',
+                        'editProjectSearch',
                       ),
                       GoRoute(
                         path: 'edit',
@@ -152,6 +135,7 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
                           );
                         },
                         builder: (context, state) => ProjectEditor(
+                          key: projectEditor,
                           input: state.extra as ProjectEditorInput,
                         ),
                       ),
@@ -163,45 +147,46 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
+              _listRoute(
                 path: '/settings',
                 name: 'settings',
-                builder: (context, state) => Settings(
-                  onLanguage: () => context.goNamed('language'),
-                  onAbout: () => context.goNamed('about'),
+                list: (context) => Settings(
+                  onAppearance: () => context.goNamed('appearance'),
+                  onNotifications: () =>
+                      context.goNamed('settingsNotifications'),
+                  onData: () => context.goNamed('settingsData'),
+                  onHelp: () => context.goNamed('settingsHelp'),
                 ),
                 routes: [
                   GoRoute(
-                    parentNavigatorKey: rootNavigator,
-                    path: 'language',
-                    name: 'language',
-                    builder: (context, state) => const LangPage(),
+                    path: 'appearance',
+                    name: 'appearance',
+                    builder: (_, _) => const AppearanceSettingsPage(),
                   ),
                   GoRoute(
-                    parentNavigatorKey: rootNavigator,
-                    path: 'about',
-                    name: 'about',
-                    builder: (context, state) => const About(),
+                    path: 'notifications',
+                    name: 'settingsNotifications',
+                    redirect: (context, _) =>
+                        context.read<FavoriteNotifications?>() == null
+                        ? '/settings'
+                        : null,
+                    builder: (_, _) => const NotificationSettingsPage(),
+                  ),
+                  GoRoute(
+                    path: 'data',
+                    name: 'settingsData',
+                    builder: (_, _) => const DataSettingsPage(),
+                  ),
+                  GoRoute(
+                    path: 'help',
+                    name: 'settingsHelp',
+                    builder: (_, _) => const HelpSettingsPage(),
                   ),
                 ],
               ),
             ],
           ),
         ],
-      ),
-      GoRoute(
-        path: '/project-editor',
-        name: 'projectEditor',
-        redirect: (_, state) =>
-            state.extra is ProjectEditorInput ? null : '/projects',
-        builder: (context, state) =>
-            ProjectEditor(input: state.extra as ProjectEditorInput),
-      ),
-      GoRoute(
-        path: '/project-dependency-search',
-        name: 'projectDependencySearch',
-        builder: (context, state) =>
-            PackageSearch(onPackageSelected: (package) => context.pop(package)),
       ),
     ],
   );
@@ -213,7 +198,14 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
       if (match.isEmpty && !match.isError) return;
       final name = match.isError ? null : match.last.route.name;
       final current = switch (name) {
-        'editProject' => LogRoute.projectEditor,
+        'newProjectSearch' ||
+        'editProjectSearch' => LogRoute.projectDependencySearch,
+        String route when route.endsWith('EditorSearch') =>
+          LogRoute.projectDependencySearch,
+        String route when route.endsWith('Editor') => LogRoute.projectEditor,
+        'editProject' || 'newProject' => LogRoute.projectEditor,
+        'searchPackage' ||
+        'favoritePackage' ||
         'projectPackage' => LogRoute.package,
         _ => LogRoute.values.firstWhere(
           (route) => route.name == name,
@@ -226,6 +218,118 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
     });
   }
   return router;
+}
+
+GoRoute _packageRoute(String name) => GoRoute(
+  path: 'packages/:packageName',
+  name: name,
+  builder: (context, state) => _buildPackagePage(state),
+  routes: [
+    _creationRoute('new-project', '${name}Editor'),
+    _dependencySearchRoute('new-project/search', '${name}EditorSearch'),
+  ],
+);
+
+void _selectPackage(BuildContext context, String route, PackageInfo package) =>
+    context.goNamed(
+      route,
+      pathParameters: {'packageName': package.name},
+      extra: _packageExtra(package),
+    );
+
+GoRoute _dependencySearchRoute(String path, String name) => GoRoute(
+  path: path,
+  name: name,
+  builder: (context, state) =>
+      PackageSearch(onPackageSelected: (package) => context.pop(package)),
+);
+
+GoRoute _creationRoute(String path, String name, {Key? editorKey}) => GoRoute(
+  path: path,
+  name: name,
+  redirect: (_, state) =>
+      state.extra is ProjectEditorInput ? null : '/projects',
+  builder: (context, state) =>
+      ProjectEditor(key: editorKey, input: state.extra as ProjectEditorInput),
+);
+
+/// Each list owns a navigator whose first page is the empty detail pane.
+/// The navigator stays in the tree even when a narrow window hides it.
+ShellRoute _listRoute({
+  required String path,
+  required String name,
+  required WidgetBuilder list,
+  required List<RouteBase> routes,
+  GlobalKey<NavigatorState>? parentNavigatorKey,
+}) {
+  Widget layout(BuildContext context, GoRouterState state, Widget navigator) {
+    final route = state.topRoute?.name;
+    final creatingFromPackage =
+        route != null &&
+        (route.endsWith('Editor') || route.endsWith('EditorSearch'));
+    final selection = switch (name) {
+      'projects'
+          when const {'newProject', 'newProjectSearch'}.contains(route) =>
+        'new',
+      'projects' => state.pathParameters['id'],
+      'settings' => route == name ? null : route,
+      'home' when route != 'package' && !creatingFromPackage => null,
+      _ => state.pathParameters['packageName'],
+    };
+    return ListDetailLayout(
+      selection: selection,
+      onClear: () {
+        if (!creatingFromPackage) context.goNamed(name);
+      },
+      // A package draft belongs to the current selection. Keep the list
+      // mounted without letting a new selection replace the draft.
+      list: ExcludeFocus(
+        excluding: creatingFromPackage,
+        child: AbsorbPointer(
+          absorbing: creatingFromPackage,
+          child: Builder(builder: list),
+        ),
+      ),
+      detail: navigator,
+    );
+  }
+
+  return ShellRoute(
+    parentNavigatorKey: parentNavigatorKey,
+    builder: name == 'search' ? null : layout,
+    pageBuilder: name != 'search'
+        ? null
+        : (context, state, child) => CustomTransitionPage<void>(
+            key: state.pageKey,
+            transitionDuration: const Duration(milliseconds: 260),
+            reverseTransitionDuration: const Duration(milliseconds: 260),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) =>
+                    MediaQuery.disableAnimationsOf(context)
+                    ? child
+                    : FadeTransition(
+                        opacity: animation.drive(
+                          CurveTween(curve: Curves.easeOut),
+                        ),
+                        child: child,
+                      ),
+            child: layout(context, state, child),
+          ),
+    routes: [
+      GoRoute(
+        path: path,
+        name: name,
+        routes: routes,
+        builder: (context, state) => EmptyStateMessage(
+          message: switch (name) {
+            'projects' => context.loc.selectProject,
+            'settings' => context.loc.selectSetting,
+            _ => context.loc.selectPackage,
+          },
+        ),
+      ),
+    ],
+  );
 }
 
 Map<String, String?> _packageExtra(PackageInfo package) => {
@@ -249,12 +353,12 @@ class _AppShell extends StatefulWidget {
   const _AppShell({
     required this.location,
     required this.navigationShell,
-    required this.showNavigation,
+    required this.path,
   });
 
   final Uri location;
   final StatefulNavigationShell navigationShell;
-  final bool showNavigation;
+  final String? path;
 
   @override
   State<_AppShell> createState() => _AppShellState();
@@ -304,61 +408,117 @@ class _AppShellState extends State<_AppShell> {
     final navigationShell = widget.navigationShell;
     final guardExit =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    return PopScope<Object?>(
-      canPop: !guardExit,
-      onPopInvokedWithResult: guardExit ? _confirmExit : null,
-      child: Scaffold(
-        body: navigationShell,
-        bottomNavigationBar: widget.showNavigation
-            ? _AppNavigationBar(
-                selectedIndex: navigationShell.currentIndex,
-                onDestinationSelected: navigationShell.goBranch,
-              )
-            : null,
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width =
+            constraints.maxWidth - MediaQuery.paddingOf(context).horizontal;
+        final split = ListDetailLayout.canSplit(context, width);
+        final showNavigation =
+            split ||
+            const {
+              '/',
+              '/favorites',
+              '/projects',
+              '/projects/:id',
+              '/settings',
+            }.contains(widget.path);
+        final rail = showNavigation && ResponsiveLayout.isWide(width);
+        final navigation = _AppNavigationBar(
+          rail: rail,
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: navigationShell.goBranch,
+        );
+        return PopScope<Object?>(
+          canPop: !guardExit,
+          onPopInvokedWithResult: guardExit ? _confirmExit : null,
+          child: Scaffold(
+            body: SafeArea(
+              top: false,
+              bottom: false,
+              left: rail,
+              right: rail,
+              child: Row(
+                children: [
+                  if (rail)
+                    SizedBox(
+                      width: ResponsiveLayout.railWidth,
+                      child: navigation,
+                    ),
+                  Expanded(
+                    key: const ValueKey('branches'),
+                    child: PaneMode(split: split, child: navigationShell),
+                  ),
+                ],
+              ),
+            ),
+            bottomNavigationBar: showNavigation && !rail ? navigation : null,
+          ),
+        );
+      },
     );
   }
 }
 
 class _AppNavigationBar extends StatelessWidget {
   const _AppNavigationBar({
+    required this.rail,
     required this.selectedIndex,
     required this.onDestinationSelected,
   });
 
+  final bool rail;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
 
   @override
   Widget build(BuildContext context) {
-    return NavigationBar(
+    void select(int index) {
+      if (index != selectedIndex) onDestinationSelected(index);
+    }
+
+    final destinations = <NavigationDestination>[
+      NavigationDestination(
+        icon: const Icon(Symbols.home_rounded),
+        selectedIcon: const Icon(Symbols.home_rounded, fill: 1),
+        label: context.loc.home,
+      ),
+      NavigationDestination(
+        icon: const Icon(Symbols.favorite_rounded),
+        selectedIcon: const Icon(Symbols.favorite_rounded, fill: 1),
+        label: context.loc.favorites,
+      ),
+      NavigationDestination(
+        icon: const Icon(Symbols.folder_rounded),
+        selectedIcon: const Icon(Symbols.folder_rounded, fill: 1),
+        label: context.loc.projects,
+      ),
+      NavigationDestination(
+        icon: const Icon(Symbols.settings_rounded),
+        selectedIcon: const Icon(Symbols.settings_rounded, fill: 1),
+        label: context.loc.settings,
+      ),
+    ];
+    if (!rail) {
+      return NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: select,
+        destinations: destinations,
+      );
+    }
+    return NavigationRail(
+      minWidth: ResponsiveLayout.railWidth,
+      groupAlignment: 0.0,
+      labelType: NavigationRailLabelType.all,
+      scrollable: true,
       selectedIndex: selectedIndex,
-      onDestinationSelected: (index) {
-        if (index != selectedIndex) {
-          onDestinationSelected(index);
-        }
-      },
+      onDestinationSelected: select,
       destinations: [
-        NavigationDestination(
-          icon: const Icon(Icons.home_outlined),
-          selectedIcon: const Icon(Icons.home),
-          label: context.loc.home,
-        ),
-        NavigationDestination(
-          icon: const Icon(Icons.favorite_outlined),
-          selectedIcon: const Icon(Icons.favorite),
-          label: context.loc.favorites,
-        ),
-        NavigationDestination(
-          icon: const Icon(Icons.folder_outlined),
-          selectedIcon: const Icon(Icons.folder),
-          label: context.loc.projects,
-        ),
-        NavigationDestination(
-          icon: const Icon(Icons.settings_outlined),
-          selectedIcon: const Icon(Icons.settings),
-          label: context.loc.settings,
-        ),
+        for (final destination in destinations)
+          NavigationRailDestination(
+            icon: destination.icon,
+            selectedIcon: destination.selectedIcon,
+            label: Text(destination.label),
+          ),
       ],
     );
   }

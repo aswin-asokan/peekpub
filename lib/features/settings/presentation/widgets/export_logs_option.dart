@@ -1,4 +1,4 @@
-import 'package:hugeicons/hugeicons.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/log_exporter.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_options.dart';
@@ -38,8 +38,9 @@ class _ExportLogsOptionState extends State<ExportLogsOption> {
 
   @override
   Widget build(BuildContext context) => SettingsOptions(
-    icon: HugeIcons.strokeRoundedDownload01,
+    icon: Symbols.data_alert_rounded,
     title: context.loc.exportLogs,
+    showChevron: false,
     onTap: _exporting ? null : _save,
   );
 }

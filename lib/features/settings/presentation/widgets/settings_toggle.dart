@@ -10,7 +10,7 @@ class SettingsToggle extends StatelessWidget {
     required this.onChanged,
   });
 
-  final List<List<dynamic>> icon;
+  final IconData icon;
   final String title;
   final bool value;
   final ValueChanged<bool>? onChanged;

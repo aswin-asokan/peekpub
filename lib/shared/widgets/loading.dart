@@ -1,3 +1,4 @@
+import 'package:m3e_loading_indicator/m3e_loading_indicator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
@@ -9,7 +10,7 @@ class Loading extends StatelessWidget {
     return const Center(
       child: Padding(
         padding: EdgeInsets.all(AppStyles.feedbackInset),
-        child: CircularProgressIndicator(),
+        child: M3ELoadingIndicator(),
       ),
     );
   }

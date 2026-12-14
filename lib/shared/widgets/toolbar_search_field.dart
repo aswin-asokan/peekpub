@@ -1,4 +1,4 @@
-import 'package:hugeicons/hugeicons.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
@@ -80,7 +80,7 @@ class ToolbarSearchField extends StatelessWidget {
           children: [
             const SizedBox(
               width: kMinInteractiveDimension,
-              child: HugeIcon(icon: HugeIcons.strokeRoundedSearch01, size: 24),
+              child: Icon(Symbols.search_rounded, size: 24),
             ),
             Expanded(
               child: Text(
@@ -131,19 +131,13 @@ class ToolbarSearchField extends StatelessWidget {
             prefixIcon: local
                 ? Center(
                     widthFactor: 1,
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedSearch01,
-                      color: foreground,
-                    ),
+                    child: Icon(Symbols.search_rounded, color: foreground),
                   )
                 : IconButton(
                     tooltip: MaterialLocalizations.of(context)
                         .backButtonTooltip,
                     onPressed: () => Navigator.pop(context),
-                    icon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedArrowLeft01,
-                      color: foreground,
-                    ),
+                    icon: Icon(Symbols.arrow_back_rounded, color: foreground),
                   ),
             suffixIcon: value.text.isEmpty
                 ? (local
@@ -155,10 +149,7 @@ class ToolbarSearchField extends StatelessWidget {
                       controller.clear();
                       _onChanged?.call('');
                     },
-                    icon: HugeIcon(
-                      icon: HugeIcons.strokeRoundedCancel01,
-                      color: foreground,
-                    ),
+                    icon: Icon(Symbols.close_rounded, color: foreground),
                   ),
             focusedBorder: border,
             enabledBorder: border,

@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
@@ -12,7 +13,7 @@ class UpdateStatusBadge extends StatelessWidget {
     hasUpdate
         ? context.loc.packageUpdateAvailable
         : context.loc.packageUpToDate,
-    icon: hasUpdate ? Icons.arrow_upward : Icons.check,
+    icon: hasUpdate ? Symbols.arrow_upward_rounded : Symbols.check_rounded,
     updateStatus: hasUpdate
         ? UpdateStatus.updateAvailable
         : UpdateStatus.upToDate,
@@ -51,7 +52,7 @@ class PackageUpdateFooter extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onMarkUpdated,
               icon: const Icon(
-                Icons.check,
+                Symbols.check_rounded,
                 size: AppStyles.compactActionIconSize,
               ),
               label: Text(loc.markPackageUpdated),

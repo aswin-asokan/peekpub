@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:m3e_loading_indicator/m3e_loading_indicator.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/home/domain/package_category.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
@@ -119,7 +121,10 @@ void main() {
     final repository = _Packages()..pending = Completer<PackageListResult>();
     await tester.pumpWidget(_app(repository));
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(
+      tester.getCenter(find.byType(M3ELoadingIndicator)),
+      tester.getCenter(find.byType(M3EPullToRefreshIndicator)),
+    );
     expect(find.byType(ChoiceChip), findsNWidgets(5));
     repository.pending!.complete(const PackageListFailure('offline'));
     await tester.pumpAndSettle();
@@ -147,7 +152,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey(PackageCategory.trending)));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.replay_outlined), findsNothing);
+    expect(find.byIcon(Symbols.replay_rounded), findsNothing);
     expect(find.byType(Image), findsNothing);
 
     repository.pending = Completer<PackageListResult>();
@@ -157,11 +162,11 @@ void main() {
     expect(repository.requests, hasLength(3));
     expect(repository.requests.last, (PackageCategory.trending, ''));
     expect(repository.refreshRequests, 1);
-    expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+    expect(find.byType(M3EContainedLoadingIndicator), findsOneWidget);
 
     repository.pending!.complete(PackageListPage(packages: const []));
     await tester.pumpAndSettle();
-    expect(find.byType(RefreshProgressIndicator), findsNothing);
+    expect(find.byType(M3EContainedLoadingIndicator), findsNothing);
     expect(_chip(tester, PackageCategory.trending).selected, isTrue);
   });
 }

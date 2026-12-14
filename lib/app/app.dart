@@ -24,20 +24,16 @@ import 'package:trelza_peekpub/features/projects/data/project_sdk_service.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
 import 'package:trelza_peekpub/features/settings/data/app_data_transfer.dart';
-import 'package:trelza_peekpub/features/settings/domain/locale_repository.dart';
-import 'package:trelza_peekpub/features/settings/presentation/cubit/locale_cubit.dart';
 import 'package:trelza_peekpub/features/settings/presentation/cubit/theme_cubit.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 
 class PeekPubApp extends StatefulWidget {
   const PeekPubApp({
     super.key,
-    required this.locales,
     required this.preferences,
     required this.logger,
   });
 
-  final LocaleRepository locales;
   final SharedPreferences preferences;
   final AppLogger logger;
 
@@ -74,7 +70,7 @@ class _PeekPubAppState extends State<PeekPubApp> {
 
   Future<bool> _summary(int count, {bool projects = false}) =>
       _notifications!.showSummary(
-        lookupAppLocalizations(Locale(widget.locales.read().code)),
+        lookupAppLocalizations(const Locale('en')),
         count,
         projects: projects,
       );
@@ -216,9 +212,6 @@ class _PeekPubAppState extends State<PeekPubApp> {
         providers: [
           BlocProvider<FavoritesCubit>.value(value: _favorites),
           BlocProvider(
-            create: (_) => LocaleCubit(widget.locales, logger: widget.logger),
-          ),
-          BlocProvider(
             create: (_) => ThemeCubit(widget.preferences, widget.logger),
           ),
         ],
@@ -228,9 +221,6 @@ class _PeekPubAppState extends State<PeekPubApp> {
             dark: dark,
             child: Builder(
               builder: (context) {
-                final language = context.select((LocaleCubit cubit) {
-                  return cubit.state.language;
-                });
                 final (themeMode, dynamicEnabled) = context.select(
                   (ThemeCubit cubit) =>
                       (cubit.state.mode, cubit.state.useDynamicColor),
@@ -239,7 +229,6 @@ class _PeekPubAppState extends State<PeekPubApp> {
                     .themes(dynamicEnabled);
                 return MaterialApp.router(
                   title: AppMetadata.name,
-                  locale: Locale(language.code),
                   supportedLocales: AppLocalizations.supportedLocales,
                   localizationsDelegates:
                       AppLocalizations.localizationsDelegates,

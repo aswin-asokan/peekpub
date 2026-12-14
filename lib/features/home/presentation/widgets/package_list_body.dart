@@ -1,3 +1,4 @@
+import 'package:m3e_loading_indicator/m3e_loading_indicator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/presentation/bloc/package_list_bloc.dart';
@@ -6,6 +7,7 @@ import 'package:trelza_peekpub/features/home/presentation/widgets/list_end.dart'
 import 'package:trelza_peekpub/features/home/presentation/widgets/search_not_found.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
 import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
@@ -37,7 +39,7 @@ class PackageListBody extends StatelessWidget {
     final pullRefresh = onPullRefresh;
     if (pullRefresh == null) return _buildList(context, null);
 
-    return RefreshIndicator(
+    return M3EPullToRefreshIndicator(
       onRefresh: pullRefresh,
       child: _buildList(context, const AlwaysScrollableScrollPhysics()),
     );
@@ -81,7 +83,7 @@ class PackageListBody extends StatelessWidget {
 
     final Widget? footer;
     if (state.isLoading) {
-      footer = isPullRefreshing ? null : const Loading();
+      footer = null;
     } else if (state.hasMore) {
       footer = Padding(
         padding: const EdgeInsets.all(AppStyles.feedbackInset),
@@ -105,7 +107,7 @@ class PackageListBody extends StatelessWidget {
       footer = packages.isEmpty ? null : ListEnd(query: state.query);
     }
 
-    return ListView.builder(
+    final list = ListView.builder(
       controller: scrollController,
       physics: physics,
       itemCount: packages.length + (footer == null ? 0 : 1),
@@ -113,18 +115,29 @@ class PackageListBody extends StatelessWidget {
         if (index == packages.length) return footer;
         final package = packages[index];
         final description = package.description;
-        return ListCard(
-          name: package.name,
-          description: description == null || description.isEmpty
-              ? context.loc.noDescription
-              : description,
-          version: package.latestVersion,
-          publishedAt: package.publishedAt,
-          isDiscontinued: package.isDiscontinued,
-          topPadding: index == 0 ? firstCardTopPadding : AppStyles.itemGap,
-          onPress: () => onPackageSelected(package),
+        return SelectableRow(
+          value: package.name,
+          child: ListCard(
+            name: package.name,
+            description: description == null || description.isEmpty
+                ? context.loc.noDescription
+                : description,
+            version: package.latestVersion,
+            publishedAt: package.publishedAt,
+            isDiscontinued: package.isDiscontinued,
+            topPadding: index == 0 ? firstCardTopPadding : AppStyles.itemGap,
+            onPress: () => onPackageSelected(package),
+          ),
         );
       },
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        list,
+        if (state.isLoading && !isPullRefreshing)
+          const IgnorePointer(child: Loading()),
+      ],
     );
   }
 }

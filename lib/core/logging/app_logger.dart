@@ -18,7 +18,6 @@ enum LogEvent {
   searchNextPage('Search next page'),
   searchMetadata('Search metadata'),
   packageDetails('Package details'),
-  languageSave('Save language'),
   themeSave('Save theme'),
   externalLink('Open external link'),
   share('Share'),
@@ -55,8 +54,10 @@ enum LogRoute {
   projectEditor,
   projectDependencySearch,
   settings,
-  language,
-  about,
+  appearance,
+  settingsNotifications,
+  settingsData,
+  settingsHelp,
   unknown,
 }
 

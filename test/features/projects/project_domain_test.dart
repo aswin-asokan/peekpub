@@ -92,6 +92,33 @@ void main() {
     expect(imported.members.last.dependencies, hasLength(2));
     expect(old.mergeReimport(old).replaced, ['Original']);
   });
+  test('description round-trips through JSON and mergeReimport preserves or adopts it', () {
+    final snapshot = ProjectDraft(name: 'Example').toJson();
+    expect(snapshot.containsKey('description'), isFalse);
+    expect(ProjectDraft.fromJson(snapshot).description, isEmpty);
+
+    final withDescription = ProjectDraft(
+      name: 'Example',
+      description: 'Tracks dependencies',
+    );
+    final restored = ProjectDraft.fromJson(withDescription.toJson());
+    expect(restored.description, 'Tracks dependencies');
+
+    final imported = ProjectDraft(
+      name: 'Other',
+      description: 'From pubspec',
+      importedFromPubspec: true,
+    );
+    expect(
+      withDescription.mergeReimport(imported).draft.description,
+      'Tracks dependencies',
+    );
+    expect(
+      ProjectDraft(name: 'Empty').mergeReimport(imported).draft.description,
+      'From pubspec',
+    );
+  });
+
   test('member version or Flutter SDK change flags a replacement', () {
     for (final member in [
       ProjectMember(name: 'app', version: '1.0.0'),

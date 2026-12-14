@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
@@ -152,7 +153,10 @@ void main() {
             tester.widget<Text>(savedVersion).style!.color,
             scheme.onSecondaryContainer,
           );
-          final heart = find.widgetWithIcon(IconButton, Icons.favorite);
+          final heart = find.widgetWithIcon(
+            IconButton,
+            Symbols.favorite_rounded,
+          );
           expect(
             tester.widget<IconButton>(heart).color,
             Theme.of(tester.element(heart)).colorScheme.error,
@@ -182,6 +186,11 @@ void main() {
           expect(compactSettings.left, compactFavorite.left);
           expect(compactSettings.width, compactFavorite.width);
 
+          final notificationSettings = find.text(loc.notificationSettings);
+          await tester.ensureVisible(notificationSettings);
+          await tester.pumpAndSettle();
+          await tester.tap(notificationSettings);
+          await tester.pumpAndSettle();
           final notification = find.text(loc.favoriteNotificationSetting);
           await tester.ensureVisible(notification);
           await tester.pumpAndSettle();
@@ -190,9 +199,18 @@ void main() {
             tester.getSize(find.byType(Switch)).height,
             greaterThanOrEqualTo(kMinInteractiveDimension),
           );
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          final dataAndBackup = find.text(loc.dataAndBackup);
+          await tester.ensureVisible(dataAndBackup);
+          await tester.pumpAndSettle();
+          await tester.tap(dataAndBackup);
+          await tester.pumpAndSettle();
           expect(find.text(loc.importData), findsOneWidget);
           expect(find.text(loc.exportData), findsOneWidget);
           expect(tester.takeException(), isNull);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
 
           if (exerciseFilters) {
             await tester.binding.setSurfaceSize(const Size(1440, 800));
@@ -219,6 +237,8 @@ void main() {
             );
             expect(all, findsOneWidget);
 
+            await tester.ensureVisible(current);
+            await tester.pumpAndSettle();
             await tester.tap(current);
             await tester.pumpAndSettle();
             expect(find.text('current_package'), findsOneWidget);
@@ -229,12 +249,16 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text(loc.favoriteNoMatches), findsOneWidget);
 
+            await tester.ensureVisible(updates);
+            await tester.pumpAndSettle();
             await tester.tap(updates);
             await tester.pumpAndSettle();
             expect(savedVersion, findsOneWidget);
             expect(find.text('current_package'), findsNothing);
 
             await tester.tap(find.byTooltip(loc.clearSearch));
+            await tester.pumpAndSettle();
+            await tester.ensureVisible(all);
             await tester.pumpAndSettle();
             await tester.tap(all);
             await tester.pumpAndSettle();

@@ -6,7 +6,6 @@ import 'package:trelza_peekpub/app/app.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/core/logging/log_store_native.dart'
     if (dart.library.js_interop) 'package:trelza_peekpub/core/logging/log_store_web.dart';
-import 'package:trelza_peekpub/features/settings/data/shared_preferences_locale_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,13 +27,7 @@ Future<void> main() async {
   logger.record(LogEvent.startup, LogOutcome.started);
   try {
     final preferences = await SharedPreferences.getInstance();
-    runApp(
-      PeekPubApp(
-        locales: SharedPreferencesLocaleRepository(preferences),
-        preferences: preferences,
-        logger: logger,
-      ),
-    );
+    runApp(PeekPubApp(preferences: preferences, logger: logger));
     logger.record(LogEvent.startup, LogOutcome.succeeded);
   } catch (_) {
     logger.record(

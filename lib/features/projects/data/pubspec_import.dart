@@ -173,12 +173,14 @@ ProjectDraft parsePubspecs(
     }
   }
   final roots = records.where((entry) => entry.$2['workspace'] is List);
+  final firstDescription = records.firstOrNull?.$2['description'];
   return ProjectDraft(
     importedFromPubspec: true,
     isMonorepo: isMonorepo,
     name: members.length == 1
         ? members.single.name
         : roots.firstOrNull?.$1 ?? '',
+    description: firstDescription is String ? firstDescription.trim() : '',
     members: members,
   );
 }

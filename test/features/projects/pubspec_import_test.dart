@@ -39,6 +39,39 @@ void main() {
     }
   });
 
+  test('single and monorepo imports read project description from the first pubspec', () {
+    final single = parsePubspecs([
+      (
+        'pubspec.yaml',
+        'name: single_app\ndescription: "  Single package info  "\n',
+      ),
+    ], isMonorepo: false);
+    expect(single.description, 'Single package info');
+
+    final monorepo = parsePubspecs([
+      ('pubspec.yaml', 'name: root_pkg\ndescription: First pubspec info\n'),
+      (
+        'pubspec (1).yaml',
+        'name: second_pkg\ndescription: Second pubspec info\n',
+      ),
+    ], isMonorepo: true);
+    expect(monorepo.description, 'First pubspec info');
+
+    final firstWithoutDescription = parsePubspecs([
+      ('pubspec.yaml', 'name: root_pkg\n'),
+      (
+        'pubspec (1).yaml',
+        'name: second_pkg\ndescription: Second pubspec info\n',
+      ),
+    ], isMonorepo: true);
+    expect(firstWithoutDescription.description, isEmpty);
+
+    final nonStringDescription = parsePubspecs([
+      ('pubspec.yaml', 'name: single_app\ndescription:\n  nested: value\n'),
+    ], isMonorepo: false);
+    expect(nonStringDescription.description, isEmpty);
+  });
+
   for (final status in PubspecImportStatus.values) {
     test(
       'picker reports and logs ${status.name} without file details',

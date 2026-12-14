@@ -9,6 +9,8 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:m3e_loading_indicator/m3e_loading_indicator.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
@@ -19,12 +21,14 @@ import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/home/domain/package_category.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
+import 'package:trelza_peekpub/features/home/presentation/screens/package_search.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/data/pubspec_import.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_editor.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_overview_card.dart';
 import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
@@ -178,7 +182,7 @@ void main() {
           tester.widget<Text>(currentStatus).style?.color,
           UpdateStatus.upToDate.colorsFor(statusColors).foreground,
         );
-        expect(find.byIcon(Icons.folder), findsWidgets);
+        expect(find.byIcon(Symbols.folder_rounded), findsWidgets);
         expect(find.text(loc.lastChecked(loc.projectToday)), findsNothing);
         expect(find.byType(ChoiceChip), findsNothing);
 
@@ -252,6 +256,27 @@ void main() {
       await _finish(tester, repository);
     });
   }
+
+  testWidgets('project refresh hides content until metadata is ready', (
+    tester,
+  ) async {
+    final pending = Completer<FavoriteCheckOutcome>();
+    final repository = await _launch(
+      tester,
+      openProject: true,
+      refresh: ({required force}) async =>
+          force ? pending.future : FavoriteCheckOutcome.complete,
+    );
+    await tester.tap(find.byTooltip('Check for updates'));
+    await tester.pump();
+    expect(find.byType(M3ELoadingIndicator), findsOneWidget);
+    expect(find.text('Refresh project'), findsNothing);
+    pending.complete(FavoriteCheckOutcome.complete);
+    await tester.pumpAndSettle();
+    expect(find.byType(M3ELoadingIndicator), findsNothing);
+    expect(find.text('Refresh project'), findsOneWidget);
+    await _finish(tester, repository);
+  });
 
   testWidgets('marks the selected project dependency as updated', (
     tester,
@@ -429,11 +454,11 @@ void main() {
       Completer<List<PlatformFile>>()..complete([
         _Manifest(
           'pubspec.yaml',
-          'name: app\ndependencies:\n  flutter: {sdk: flutter}\n  flutter_bloc: any\ndev_dependencies:\n  flutter_test: {sdk: flutter}',
+          'name: app\ndescription: First monorepo package\ndependencies:\n  flutter: {sdk: flutter}\n  flutter_bloc: any\ndev_dependencies:\n  flutter_test: {sdk: flutter}',
         ),
         _Manifest(
           'pubspec (1).yaml',
-          'name: core\ndependencies:\n  flutter_localizations: {sdk: flutter}',
+          'name: core\ndescription: Second monorepo package\ndependencies:\n  flutter_localizations: {sdk: flutter}',
         ),
       ]),
     );
@@ -444,6 +469,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pubspec'));
     await tester.pumpAndSettle();
+    expect(find.text('First monorepo package'), findsOneWidget);
+    expect(find.text('Second monorepo package'), findsNothing);
     await tester.enterText(_field('Project name'), 'Repo');
     expect(find.text('flutter_bloc'), findsOneWidget);
     expect(find.text('flutter'), findsNothing);
@@ -481,6 +508,8 @@ void main() {
     expect(updated.members.first.isFlutter, isTrue);
     expect(updated.members.last.version, '2.0.0');
     expect(updated.name, 'Repo');
+    expect(updated.description, 'First monorepo package');
+    expect(find.text('First monorepo package'), findsOneWidget);
     await _finish(tester, repository);
   });
 
@@ -497,10 +526,10 @@ void main() {
     await tester.tap(find.text('Manual'));
     await tester.pumpAndSettle();
     await tester.enterText(_field('Project name'), 'Example');
-    expect(find.byIcon(Icons.folder), findsOneWidget);
+    expect(find.byIcon(Symbols.folder_rounded), findsOneWidget);
     await tester.tap(find.text('Choose icon'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.folder), findsOneWidget);
+    expect(find.byIcon(Symbols.folder_rounded), findsOneWidget);
 
     Future<void> choose(String label, PlatformFile file) async {
       picker.icon = file;
@@ -538,7 +567,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Remove icon'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.folder), findsOneWidget);
+    expect(find.byIcon(Symbols.folder_rounded), findsOneWidget);
     await tester.tap(_editorSave());
     await tester.pumpAndSettle();
     expect((await _read(tester, repository)).single.draft.iconPng, isNull);
@@ -558,6 +587,7 @@ void main() {
       tester.getTopLeft(_field('Dart version')).dy,
     );
     await tester.enterText(_field('Project name'), 'My application');
+    await tester.enterText(_field('Project info'), 'Internal app description');
     await tester.enterText(_field('Member package'), 'my_application');
     await tester.enterText(_field('Package version'), '1.2.3');
     await tester.enterText(_field('Dart version'), '3.14.2');
@@ -572,10 +602,12 @@ void main() {
     expect(find.text('(1)'), findsOneWidget);
     final useLatest = find.text('Use latest version (v2.0.0)');
     await tester.ensureVisible(useLatest);
+    await tester.pumpAndSettle();
     await tester.tap(useLatest);
     await tester.pumpAndSettle();
     final dev = find.text('Dev dependency');
     await tester.ensureVisible(dev);
+    await tester.pumpAndSettle();
     await tester.tap(dev);
     await tester.pumpAndSettle();
     expect(await _read(tester, repository), isEmpty);
@@ -585,6 +617,7 @@ void main() {
     await tester.pumpAndSettle();
     final draft = (await _read(tester, repository)).single.draft;
     expect(draft.name, 'My application');
+    expect(draft.description, 'Internal app description');
     expect(draft.importedFromPubspec, isFalse);
     expect(draft.members.single.name, 'my_application');
     expect(draft.members.single.version, '1.2.3');
@@ -594,6 +627,37 @@ void main() {
     expect(draft.members.single.dependencies.single.dev, isTrue);
     await tester.pumpAndSettle();
     expect(find.text('My application'), findsWidgets);
+    expect(find.text('Internal app description'), findsOneWidget);
+    await _finish(tester, repository);
+  });
+
+  testWidgets('Edit project waits for package data before showing the form', (
+    tester,
+  ) async {
+    final repository = _DelayedPackages(
+      FavoritesDatabase(NativeDatabase.memory()),
+      AppLogger(FakeLogStore()),
+    );
+    await _launch(tester, repositoryOverride: repository, openProject: true);
+    repository.hold = true;
+    await tester.tap(
+      find.byWidgetPredicate((widget) => widget is PopupMenuButton),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit project'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    final loader = find.descendant(
+      of: find.byType(ProjectEditor),
+      matching: find.byType(M3ELoadingIndicator),
+    );
+    expect(loader, findsOneWidget);
+    expect(_field('Project name'), findsNothing);
+    repository.ready.complete();
+    await tester.pumpAndSettle();
+    expect(loader, findsNothing);
+    expect(_field('Project name'), findsOneWidget);
     await _finish(tester, repository);
   });
 
@@ -625,7 +689,7 @@ void main() {
         Navigator.of(tester.element(_editorSave())),
         same(projectNavigator),
       );
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(NavigationRail), findsNothing);
       if (action == 'discard') {
         await tester.enterText(_field('Project name'), 'Unsaved name');
       }
@@ -647,10 +711,255 @@ void main() {
       expect(projectPage, findsOneWidget, reason: action);
       expect(tester.element(projectPage), same(projectElement), reason: action);
       expect(router.state.uri.path, '/projects/$projectId');
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.text('Back target'), findsOneWidget);
       expect(_editorSave(), findsNothing);
     }
+    await _finish(tester, repository);
+  });
+
+  testWidgets('editing in the right pane returns to updated project details', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = await _launch(
+      tester,
+      project: ProjectDraft(name: 'Original'),
+    );
+    final list = find.byType(ProjectsPage);
+    final details = find.byType(ProjectPage);
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Original'));
+    final original = tester.element(details);
+    Future<void> edit() async {
+      await tap(find.byWidgetPredicate((widget) => widget is PopupMenuButton));
+      await tap(find.text('Edit project'));
+      expect(
+        tester.getTopRight(list).dx,
+        lessThan(tester.getTopLeft(find.byType(ProjectEditor)).dx),
+      );
+      expect(find.byType(CloseButton), findsNothing);
+      expect(find.byType(BackButton), findsOneWidget);
+    }
+
+    await edit();
+    await tap(find.byType(BackButton));
+    expect(tester.element(details), same(original));
+    await edit();
+    await tester.enterText(_field('Project name'), 'Updated');
+    final search = find.byType(PackageSearch);
+    await tap(find.text('Add dependency'));
+    expect(tester.getTopRight(list).dx, lessThan(tester.getTopLeft(search).dx));
+    await tap(find.text('Original'));
+    await tap(find.widgetWithText(TextButton, 'Cancel'));
+    expect(search, findsOneWidget);
+    await tap(find.byIcon(Symbols.arrow_back_rounded));
+    expect(find.text('Updated'), findsOneWidget);
+    await tap(find.text('Add dependency'));
+    await tester.enterText(
+      find.descendant(of: search, matching: find.byType(EditableText)),
+      'sample',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tap(find.text('sample_package'));
+    expect(search, findsNothing);
+    await tap(_editorSave());
+    expect(tester.element(details), same(original));
+    expect(
+      find.descendant(of: details, matching: find.text('sample_package')),
+      findsOneWidget,
+    );
+    for (final pane in [list, details]) {
+      expect(
+        find.descendant(of: pane, matching: find.text('Updated')),
+        findsOneWidget,
+      );
+    }
+    await _finish(tester, repository);
+  });
+
+  testWidgets('new project uses the detail pane and survives resizing', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = await _launch(
+      tester,
+      project: ProjectDraft(name: 'Existing'),
+    );
+    await tester.tap(find.text('Existing'));
+    await tester.pumpAndSettle();
+    final list = find.byType(ProjectsPage);
+    final original = tester.element(find.byType(ProjectPage));
+
+    Future<void> create() async {
+      await tester.tap(find.text('Add Project'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Manual').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(
+        tester.getTopRight(list).dx,
+        lessThan(tester.getTopLeft(_editorSave()).dx),
+      );
+    }
+
+    await create();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.element(find.byType(ProjectPage)), same(original));
+
+    await create();
+    await tester.enterText(_field('Project name'), 'Created');
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    await tester.pumpAndSettle();
+    expect(list, findsNothing);
+    expect(find.byType(BackButton), findsOneWidget);
+    expect(find.text('Created'), findsOneWidget);
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    await tester.pumpAndSettle();
+    await tester.tap(_editorSave());
+    await tester.pumpAndSettle();
+    expect(list, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ProjectPage),
+        matching: find.text('Created'),
+      ),
+      findsOneWidget,
+    );
+    await _finish(tester, repository);
+  });
+
+  testWidgets('dependency search stays in the new project pane', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = await _launch(
+      tester,
+      project: ProjectDraft(name: 'Existing'),
+    );
+    final list = find.byType(ProjectsPage);
+    final search = find.byType(PackageSearch);
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Add Project'));
+    await tap(find.text('Manual').last);
+    await tester.enterText(_field('Project name'), 'Draft');
+    await tap(find.text('Add dependency'));
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(tester.getTopRight(list).dx, lessThan(tester.getTopLeft(search).dx));
+    await tap(find.byIcon(Symbols.arrow_back_rounded));
+    expect(find.text('Draft'), findsOneWidget);
+
+    await tap(find.text('Add dependency'));
+    await tester.enterText(
+      find.descendant(of: search, matching: find.byType(EditableText)),
+      'sample',
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    await tester.pumpAndSettle();
+    expect(list, findsNothing);
+    expect(find.text('sample_package'), findsOneWidget);
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    await tester.pumpAndSettle();
+    await tap(find.text('sample_package'));
+    expect(search, findsNothing);
+    expect(find.text('Draft'), findsOneWidget);
+    expect(find.text('sample_package'), findsOneWidget);
+
+    await tap(find.text('Add dependency'));
+    await tap(find.text('Existing'));
+    await tap(find.widgetWithText(TextButton, 'Cancel'));
+    expect(search, findsOneWidget);
+    await tap(find.text('Existing'));
+    await tap(find.widgetWithText(TextButton, 'Discard draft'));
+    expect(find.byType(ProjectPage), findsOneWidget);
+    expect(search, findsNothing);
+    await _finish(tester, repository);
+  });
+
+  testWidgets('project selection respects unsaved changes in the detail pane', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1920, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = await _launch(
+      tester,
+      themeMode: ThemeMode.light,
+      project: ProjectDraft(name: 'Existing'),
+    );
+    final existing = find.descendant(
+      of: find.byType(ProjectsPage),
+      matching: find.text('Existing'),
+    );
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> create() async {
+      await tap(find.text('Add Project'));
+      await tap(find.text('Manual').last);
+    }
+
+    await create();
+    final close = find.byType(CloseButton);
+    final closePosition = tester.getCenter(close);
+    expect(
+      tester.getCenter(find.text('New project')).dx,
+      tester.getCenter(_field('Project name')).dx,
+    );
+    await tap(existing);
+    expect(_editorSave(), findsNothing);
+    expect(find.byType(ProjectPage), findsOneWidget);
+    expect(tester.getCenter(close), closePosition);
+
+    await create();
+    await tester.enterText(_field('Project name'), 'Unsaved');
+    await tap(existing);
+    await tap(find.widgetWithText(TextButton, 'Cancel'));
+    expect(find.text('Unsaved'), findsOneWidget);
+    await tap(close);
+    await tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tap(existing);
+    await tap(find.widgetWithText(TextButton, 'Discard draft'));
+    expect(_editorSave(), findsNothing);
+    expect(find.byType(ProjectPage), findsOneWidget);
+    expect((await _read(tester, repository)).single.draft.name, 'Existing');
+    await _finish(tester, repository);
+  });
+
+  testWidgets('project import blocks navigation rail taps', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = await _launch(tester);
+    final settings = tester.getCenter(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.byIcon(Symbols.settings_rounded),
+      ),
+    );
+    await tester.tap(find.text('Add Project'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pubspec'), findsOneWidget);
+
+    await tester.tapAt(settings);
+    await tester.pumpAndSettle();
+    expect(find.text('Pubspec'), findsNothing);
+    expect(find.byType(ProjectsPage), findsOneWidget);
     await _finish(tester, repository);
   });
 
@@ -759,6 +1068,38 @@ void main() {
     expect(tester.takeException(), isNull);
     await _finish(tester, repository);
   });
+  for (final origin in ['', '/favorites', '/search']) {
+    testWidgets(
+      '$origin/packages keeps project creation and dependency search in the detail pane',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1200, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final repository = await _launch(
+          tester,
+          initialLocation: '$origin/packages/sample_package',
+        );
+        final pane = tester.getRect(find.byType(PackagePage));
+        expect(pane.left, greaterThan(400));
+        Future<void> tap(Finder target) async {
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
+
+        await tap(find.byTooltip('Add to projects'));
+        await tap(find.text('New project'));
+        expect(tester.getRect(find.byType(ProjectEditor)), pane);
+        await tester.enterText(_field('Project name'), 'From package');
+        await tap(find.text('Add dependency'));
+        expect(tester.getRect(find.byType(PackageSearch).last), pane);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('From package'), findsOneWidget);
+        await tap(_editorSave());
+        expect(tester.getRect(find.byType(ProjectPage)), pane);
+        await _finish(tester, repository);
+      },
+    );
+  }
   testWidgets('package details adds to both selected projects', (tester) async {
     final repository = await _launch(tester, openPackage: true);
     await tester.tap(find.byTooltip('Add to projects'));
@@ -780,6 +1121,66 @@ void main() {
     await _finish(tester, repository);
   });
 
+  testWidgets(
+    'wide project selection survives resizing and nested package Back',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repository = await _launch(
+        tester,
+        project: ProjectDraft(
+          name: 'Wide project',
+          members: [
+            ProjectMember(
+              name: 'Wide project',
+              dependencies: [
+                ProjectDependency(name: 'sample_package', version: '1.0.0'),
+              ],
+            ),
+          ],
+        ),
+      );
+      final list = find.byType(ProjectsPage);
+      final project = find.byType(ProjectPage);
+      expect(
+        find.text('Select a project to view its details.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Wide project'));
+      await tester.pumpAndSettle();
+      final element = tester.element(project);
+      expect(
+        tester.getTopRight(list).dx,
+        lessThan(tester.getTopLeft(project).dx),
+      );
+      await tester.tap(
+        find.descendant(of: project, matching: find.text('sample_package')),
+      );
+      await tester.pumpAndSettle();
+      expect(list, findsOneWidget);
+      expect(find.byType(PackagePage), findsOneWidget);
+      expect(find.byType(NavigationRail), findsOneWidget);
+      await tester.binding.setSurfaceSize(const Size(400, 800));
+      await tester.pumpAndSettle();
+      expect(list, findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.element(project), same(element));
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      await tester.pumpAndSettle();
+      expect(list, findsOneWidget);
+      expect(tester.element(project), same(element));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(project, findsNothing);
+      expect(
+        find.text('Select a project to view its details.'),
+        findsOneWidget,
+      );
+      await _finish(tester, repository);
+    },
+  );
+
   testWidgets('back from package details returns to the project page', (
     tester,
   ) async {
@@ -800,8 +1201,8 @@ void main() {
     );
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Projects'),
+        of: find.byType(NavigationRail),
+        matching: find.byIcon(Symbols.folder_rounded),
       ),
     );
     await tester.pumpAndSettle();
@@ -824,7 +1225,7 @@ void main() {
         '/projects/$projectId/packages/sample_package',
       );
       expect(Navigator.of(tester.element(packagePage)), same(projectNavigator));
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(NavigationRail), findsNothing);
 
       switch (backAction) {
         case 'toolbar':
@@ -844,7 +1245,7 @@ void main() {
         reason: backAction,
       );
       expect(router.state.uri.path, '/projects/$projectId');
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.byType(ProjectsPage), findsNothing);
     }
 
@@ -888,8 +1289,21 @@ Finder _editorSave() => find.descendant(
   matching: find.widgetWithText(FilledButton, 'Save'),
 );
 
+class _DelayedPackages extends ProjectsRepository {
+  _DelayedPackages(super.database, super.logger);
+
+  bool hold = false;
+  final ready = Completer<void>();
+
+  @override
+  Stream<List<ProjectPackage>> watchPackages() => hold
+      ? ready.future.then<List<ProjectPackage>>((_) => []).asStream()
+      : super.watchPackages();
+}
+
 Future<ProjectsRepository> _launch(
   WidgetTester tester, {
+  ProjectsRepository? repositoryOverride,
   String? initialLocation,
   bool openPackage = false,
   bool openProject = false,
@@ -903,9 +1317,11 @@ Future<ProjectsRepository> _launch(
   ThemeMode? themeMode,
   TextScaler? textScaler,
 }) async {
-  final database = FavoritesDatabase(NativeDatabase.memory());
+  final database =
+      repositoryOverride?.database ??
+      FavoritesDatabase(NativeDatabase.memory());
   final logger = AppLogger(FakeLogStore());
-  final repository = ProjectsRepository(database, logger);
+  final repository = repositoryOverride ?? ProjectsRepository(database, logger);
   var location =
       initialLocation ??
       (openPackage ? '/packages/sample_package' : '/projects');

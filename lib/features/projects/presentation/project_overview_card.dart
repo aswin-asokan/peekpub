@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
@@ -78,9 +79,16 @@ class ProjectOverviewCard extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right, color: accent),
+            Icon(Symbols.chevron_right_rounded, color: accent),
           ],
         ),
+        if (draft.description.isNotEmpty)
+          Text(
+            draft.description,
+            style: context.textTheme.bodySmall?.copyWith(color: muted),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
         Wrap(
           spacing: AppStyles.smallGap,
           runSpacing: AppStyles.smallGap,
@@ -90,13 +98,13 @@ class ProjectOverviewCard extends StatelessWidget {
             if (summary.hasUpdates)
               MetadataBadge(
                 loc.updatesAvailable,
-                icon: Icons.arrow_upward,
+                icon: Symbols.arrow_upward_rounded,
                 updateStatus: UpdateStatus.updateAvailable,
               )
             else if (summary.allCurrent)
               MetadataBadge(
                 loc.projectAllUpToDate,
-                icon: Icons.check,
+                icon: Symbols.check_rounded,
                 updateStatus: UpdateStatus.upToDate,
               ),
             if (summary.warningCount > 0)

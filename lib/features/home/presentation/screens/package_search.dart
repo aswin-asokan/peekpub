@@ -8,6 +8,7 @@ import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/ui/search_toolbar_style.dart';
+import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
 import 'package:trelza_peekpub/shared/widgets/search_app_bar.dart';
 import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
@@ -56,6 +57,7 @@ class _PackageSearchState extends State<PackageSearch> {
               listenWhen: (previous, current) =>
                   previous.query != current.query,
               listener: (context, state) {
+                ListSelection.clear(context);
                 if (_scrollController.hasClients) _scrollController.jumpTo(0);
               },
               builder: (context, state) {
