@@ -13,20 +13,29 @@ final class PubspecImportException implements Exception {
   final String fileName;
 }
 
+final _pubspecName = RegExp(r'^pubspec( \([0-9]+\))?\.yaml$');
+
 const _maxFileBytes = 1024 * 1024;
 
-Future<ProjectDraft?> pickPubspecs(String title) async {
+Future<ProjectDraft?> pickPubspecs(
+  String title, {
+  bool? isMonorepo,
+  ProjectDraft? previous,
+}) async {
   final files = await FilePicker.pickFiles(
     dialogTitle: title,
     type: FileType.custom,
     allowedExtensions: ['yaml'],
   );
   if (files.isEmpty) return null;
+  if (isMonorepo == false && files.length > 1) {
+    throw const MultiplePubspecsException();
+  }
   final manifests = <(String, String)>[];
   for (final file in files) {
     final baseName = file.name;
     try {
-      if (baseName != 'pubspec.yaml' ||
+      if (!_pubspecName.hasMatch(baseName) ||
           (file.lengthSync() ?? 0) > _maxFileBytes) {
         throw const FormatException();
       }
@@ -42,10 +51,14 @@ Future<ProjectDraft?> pickPubspecs(String title) async {
       throw PubspecImportException(baseName);
     }
   }
-  return parsePubspecs(manifests);
+  return parsePubspecs(manifests, isMonorepo: isMonorepo, previous: previous);
 }
 
-ProjectDraft parsePubspecs(List<(String, String)> manifests) {
+ProjectDraft parsePubspecs(
+  List<(String, String)> manifests, {
+  bool? isMonorepo,
+  ProjectDraft? previous,
+}) {
   final records = <(String, Map)>[];
   final names = <String>{};
   for (final (label, source) in manifests) {
@@ -57,7 +70,7 @@ ProjectDraft parsePubspecs(List<(String, String)> manifests) {
         throw const FormatException();
       }
       final name = data['name'] as String;
-      if (!names.add(name)) throw PubspecImportException(name);
+      if (!names.add(name)) throw PubspecImportException('$label · $name');
       records.add((name, data));
     } on YamlException {
       throw PubspecImportException(label);
@@ -66,11 +79,25 @@ ProjectDraft parsePubspecs(List<(String, String)> manifests) {
     }
   }
 
+  // A partial selection can omit the root or a local package.
+  final retained =
+      previous?.members.where(
+        (member) => member.inWorkspace && !names.contains(member.name),
+      ) ??
+      const <ProjectMember>[];
+  final hasUnknownMembers =
+      previous?.members.any(
+        (member) => !member.inWorkspace && !names.contains(member.name),
+      ) ??
+      false;
   final workspaceNames = {
+    for (final member in retained) member.name,
     for (final (name, data) in records)
       if (data['resolution'] == 'workspace' || data['workspace'] is List) name,
   };
-  final workspaceOverrides = <String>{};
+  final workspaceOverrides = <String>{
+    for (final member in retained) ...member.workspaceOverrides,
+  };
   for (final (name, data) in records) {
     if (workspaceNames.contains(name) && data['dependency_overrides'] is Map) {
       workspaceOverrides.addAll(
@@ -85,6 +112,17 @@ ProjectDraft parsePubspecs(List<(String, String)> manifests) {
       final environment = _mapping(data['environment']);
       final overrides = _mapping(data['dependency_overrides']);
       final dependencies = <ProjectDependency>[];
+      final workspaceMember = workspaceNames.contains(name);
+      final old = previous?.members.where((m) => m.name == name).firstOrNull;
+      // Older snapshots lack workspace markers. Keep known non-public
+      // resolutions when their declaring manifests may be missing.
+      final legacySources = {
+        if (old != null && hasUnknownMembers && workspaceMember)
+          for (final dep in old.dependencies)
+            if (dep.source == DependencySource.workspace ||
+                dep.source == DependencySource.overridden)
+              dep.name: dep.source,
+      };
       for (final key in ['dependencies', 'dev_dependencies']) {
         for (final entry in _mapping(data[key]).entries) {
           final dependencyName = entry.key;
@@ -93,14 +131,17 @@ ProjectDraft parsePubspecs(List<(String, String)> manifests) {
             throw const FormatException();
           }
           final declared = entry.value;
-          final workspaceMember = workspaceNames.contains(name);
+          final declaredSource = _source(declared, dependencyName);
+
           final source = overrides.containsKey(dependencyName)
               ? _source(overrides[dependencyName], dependencyName)
               : workspaceMember && workspaceOverrides.contains(dependencyName)
               ? DependencySource.overridden
               : workspaceMember && workspaceNames.contains(dependencyName)
               ? DependencySource.workspace
-              : _source(declared, dependencyName);
+              : declaredSource == DependencySource.pub
+              ? legacySources[dependencyName] ?? declaredSource
+              : declaredSource;
           dependencies.add(
             ProjectDependency(
               name: dependencyName,
@@ -119,6 +160,10 @@ ProjectDraft parsePubspecs(List<(String, String)> manifests) {
           version: _text(data['version']),
           dartVersion: _constraint(environment['sdk']),
           flutterVersion: _constraint(environment['flutter']),
+          inWorkspace: workspaceMember,
+          workspaceOverrides: workspaceMember
+              ? overrides.keys.whereType<String>().toList()
+              : const [],
           usesFlutter: data['flutter'] is Map,
           dependencies: dependencies,
         ),
@@ -130,6 +175,7 @@ ProjectDraft parsePubspecs(List<(String, String)> manifests) {
   final roots = records.where((entry) => entry.$2['workspace'] is List);
   return ProjectDraft(
     importedFromPubspec: true,
+    isMonorepo: isMonorepo,
     name: members.length == 1
         ? members.single.name
         : roots.firstOrNull?.$1 ?? '',
@@ -175,7 +221,17 @@ DependencySource _source(Object? value, String package) {
   return DependencySource.pub;
 }
 
-enum PubspecImportStatus { succeeded, cancelled, invalid, unavailable }
+class MultiplePubspecsException implements Exception {
+  const MultiplePubspecsException();
+}
+
+enum PubspecImportStatus {
+  succeeded,
+  cancelled,
+  invalid,
+  unavailable,
+  multipleFiles,
+}
 
 typedef PubspecImportResult = ({
   PubspecImportStatus status,
@@ -186,11 +242,15 @@ typedef PubspecImportResult = ({
 Future<PubspecImportResult> importPubspecs(
   String title, {
   required AppLogger? logger,
-  Future<ProjectDraft?> Function(String) pick = pickPubspecs,
+  Future<ProjectDraft?> Function(String)? pick,
+  bool? isMonorepo,
+  ProjectDraft? previous,
 }) async {
   logger?.record(LogEvent.projectImport, LogOutcome.started);
   try {
-    final draft = await pick(title);
+    final draft = await (pick != null
+        ? pick(title)
+        : pickPubspecs(title, isMonorepo: isMonorepo, previous: previous));
     logger?.record(
       LogEvent.projectImport,
       draft == null ? LogOutcome.cancelled : LogOutcome.succeeded,
@@ -200,6 +260,17 @@ Future<PubspecImportResult> importPubspecs(
           ? PubspecImportStatus.cancelled
           : PubspecImportStatus.succeeded,
       draft: draft,
+      fileName: null,
+    );
+  } on MultiplePubspecsException {
+    logger?.record(
+      LogEvent.projectImport,
+      LogOutcome.failed,
+      failure: LogFailure.invalidInput,
+    );
+    return (
+      status: PubspecImportStatus.multipleFiles,
+      draft: null,
       fileName: null,
     );
   } on PubspecImportException catch (e) {

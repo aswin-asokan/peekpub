@@ -11,6 +11,7 @@ import 'package:trelza_peekpub/features/projects/data/pubspec_import.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_controls.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_editor.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_icon.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_member_section.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_overview_card.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
@@ -29,6 +30,8 @@ typedef RefreshProjectMetadata = Future<FavoriteCheckOutcome> Function({
 });
 
 enum _Creation { pubspec, manual }
+
+typedef _CreationChoice = ({_Creation source, bool isMonorepo});
 
 class ProjectsPage extends StatefulWidget {
   const ProjectsPage({super.key});
@@ -55,14 +58,14 @@ class _ProjectsPageState extends State<ProjectsPage> {
   Future<void> _create() async {
     setState(() => _opening = true);
     try {
-      final mode = await showAppBottomSheet<_Creation>(
+      final mode = await showAppBottomSheet<_CreationChoice>(
         context: context,
         builder: (_) => const _ProjectCreationSheet(),
       );
       if (!mounted || mode == null) return;
-      final draft = mode == _Creation.manual
-          ? ProjectDraft()
-          : await _readPubspecs(context);
+      final draft = mode.source == _Creation.manual
+          ? ProjectDraft(isMonorepo: mode.isMonorepo)
+          : await _readPubspecs(context, isMonorepo: mode.isMonorepo);
       if (!mounted || draft == null) return;
       final input = (
         draft: draft,
@@ -202,8 +205,15 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 }
 
-class _ProjectCreationSheet extends StatelessWidget {
+class _ProjectCreationSheet extends StatefulWidget {
   const _ProjectCreationSheet();
+
+  @override
+  State<_ProjectCreationSheet> createState() => _ProjectCreationSheetState();
+}
+
+class _ProjectCreationSheetState extends State<_ProjectCreationSheet> {
+  bool _monorepo = false;
 
   @override
   Widget build(BuildContext context) {
@@ -219,6 +229,23 @@ class _ProjectCreationSheet extends StatelessWidget {
           spacing: AppStyles.rowGap,
           children: [
             Text(loc.projectCreationTitle, style: context.projectSheetTitle),
+            Wrap(
+              spacing: AppStyles.smallGap,
+              children: [
+                for (final value in [false, true])
+                  ChoiceChip(
+                    label: Text(
+                      value ? loc.projectMonorepo : loc.projectNormal,
+                    ),
+                    selected: _monorepo == value,
+                    onSelected: (_) => setState(() => _monorepo = value),
+                  ),
+              ],
+            ),
+            Text(
+              _monorepo ? loc.projectMonoHint : loc.projectNormalHint,
+              style: context.textTheme.bodyMedium,
+            ),
             Material(
               color: context.projectOptionColor,
               borderRadius: BorderRadius.circular(AppStyles.cardRadius),
@@ -230,7 +257,9 @@ class _ProjectCreationSheet extends StatelessWidget {
                       _Creation.pubspec,
                       Icons.upload_file,
                       loc.projectPubspec,
-                      loc.projectPubspecDescription,
+                      _monorepo
+                          ? loc.projectMonoImport
+                          : loc.projectPubspecDescription,
                     ),
                     (
                       _Creation.manual,
@@ -258,7 +287,10 @@ class _ProjectCreationSheet extends StatelessWidget {
                         ),
                       ),
                       trailing: Icon(Icons.chevron_right, color: accent),
-                      onTap: () => Navigator.pop(context, mode),
+                      onTap: () => Navigator.pop(context, (
+                        source: mode,
+                        isMonorepo: _monorepo,
+                      )),
                     ),
                   ],
                 ],
@@ -310,7 +342,13 @@ class _ProjectPageState extends State<ProjectPage> {
 
   Future<void> _edit(SavedProject project, {bool reimport = false}) =>
       _run(() async {
-        final imported = reimport ? await _readPubspecs(context) : null;
+        final imported = reimport
+            ? await _readPubspecs(
+                context,
+                isMonorepo: project.draft.isMonorepo,
+                previous: project.draft,
+              )
+            : null;
         if (!mounted || (reimport && imported == null)) return;
         final (draft: draft, replaced: replaced) = imported == null
             ? (draft: project.draft, replaced: <String>[])
@@ -355,13 +393,17 @@ class _ProjectPageState extends State<ProjectPage> {
       final loc = context.loc;
 
       final foreground = context.textTheme.bodySmall?.color;
-      final memberVersion = project?.draft.members.singleOrNull?.version;
+      final memberVersion = project == null || project.draft.isMonorepo
+          ? null
+          : project.draft.members.single.version;
       return Scaffold(
         appBar: projectAppBar(
           title: LayoutBuilder(
             builder: (context, constraints) => Row(
               spacing: AppStyles.smallGap,
               children: [
+                if (project != null && constraints.maxWidth >= 112)
+                  ProjectIcon(project.draft.iconPng, size: 28),
                 Flexible(
                   child: Text(
                     project?.draft.name ?? loc.projects,
@@ -466,10 +508,9 @@ class _ProjectPageState extends State<ProjectPage> {
                                         ),
                                     showMemberName:
                                         member.name.isNotEmpty &&
-                                        (project.draft.members.length > 1 ||
+                                        (project.draft.isMonorepo ||
                                             member.name != project.draft.name),
-                                    showMemberVersion:
-                                        project.draft.members.length > 1,
+                                    showMemberVersion: project.draft.isMonorepo,
                                     onMarkUpdated: _busy
                                         ? null
                                         : (dependency, latest) => _run(
@@ -510,10 +551,16 @@ class _ProjectPageState extends State<ProjectPage> {
 
 enum _ProjectAction { edit, reimport, remove }
 
-Future<ProjectDraft?> _readPubspecs(BuildContext context) async {
+Future<ProjectDraft?> _readPubspecs(
+  BuildContext context, {
+  required bool isMonorepo,
+  ProjectDraft? previous,
+}) async {
   final result = await importPubspecs(
     context.loc.projectPubspec,
     logger: context.read<AppLogger?>(),
+    isMonorepo: isMonorepo,
+    previous: previous,
   );
   if (!context.mounted) return null;
   switch (result.status) {
@@ -521,6 +568,8 @@ Future<ProjectDraft?> _readPubspecs(BuildContext context) async {
       return result.draft;
     case PubspecImportStatus.cancelled:
       return null;
+    case PubspecImportStatus.multipleFiles:
+      context.showMessage(context.loc.projectSingleFile);
     case PubspecImportStatus.invalid:
       context.showMessage(
         '${context.loc.projectImportFailed}\n${result.fileName}',

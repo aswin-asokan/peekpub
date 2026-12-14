@@ -33,6 +33,7 @@ enum LogEvent {
   dataImport('Import app data'),
   dataExport('Export app data'),
   projectImport('Read project manifests'),
+  projectIcon('Choose project icon'),
   projectSave('Save projects'),
   projectMarkUpdated('Mark project package updated'),
   projectRemove('Remove project'),

@@ -3,6 +3,41 @@ import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/features/projects/domain/project_summary.dart';
 
 void main() {
+  test('missing or invalid icon data falls back to the folder', () {
+    final snapshot = ProjectDraft(name: 'Example').toJson();
+    expect(snapshot.containsKey('iconPng'), isFalse);
+    for (final value in [null, 'bad%%%', 'YWJjZA==', 'A' * 65537]) {
+      final restored = ProjectDraft.fromJson({...snapshot, 'iconPng': value});
+      expect(restored.iconPng, isNull);
+      expect(restored.isValid, isTrue);
+    }
+  });
+
+  test('type survives a single member and legacy drafts infer type', () {
+    final draft = ProjectDraft(name: 'Repo', isMonorepo: true);
+    expect(draft.isValid, isFalse);
+    draft.members.single.name = 'app';
+    expect(ProjectDraft.fromJson(draft.toJson()).isMonorepo, isTrue);
+    ProjectDraft legacy() =>
+        ProjectDraft.fromJson(draft.toJson()..remove('isMonorepo'));
+    expect(legacy().isMonorepo, isFalse);
+    draft.members.add(ProjectMember(name: 'app'));
+    expect(legacy().isMonorepo, isTrue);
+    expect(draft.isValid, isFalse);
+    draft.members.last.name = ' ui ';
+    expect(draft.isValid, isFalse);
+    draft.members.last.name = 'ui';
+    expect(draft.isValid, isTrue);
+    expect(
+      ProjectDraft(
+        name: 'Normal',
+        isMonorepo: false,
+        members: draft.members,
+      ).isValid,
+      isFalse,
+    );
+  });
+
   test('re-import preserves manual entries, matches dev separately and isolates edits', () {
     final old = ProjectDraft(
       name: 'Original',
@@ -36,15 +71,15 @@ void main() {
     );
     final result = old.mergeReimport(imported);
     expect(result.replaced, [
-      'removed',
       'app',
       'app · same',
       'app · gone',
       'app · changed',
+      'new',
     ]);
     expect(result.draft.name, 'Original');
-    expect(result.draft.members.map((m) => m.name), ['new', 'app']);
-    final entries = result.draft.members.last.dependencies;
+    expect(result.draft.members.map((m) => m.name), ['removed', 'app', 'new']);
+    final entries = result.draft.members[1].dependencies;
     expect(entries.map((e) => (e.name, e.dev, e.manual)), [
       ('same', false, false),
       ('changed', false, false),

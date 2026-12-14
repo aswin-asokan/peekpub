@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:pub_semver/pub_semver.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
 
@@ -52,6 +55,8 @@ final class ProjectMember {
     this.dartVersion = '',
     this.flutterVersion = '',
     this.usesFlutter = false,
+    this.inWorkspace = false,
+    this.workspaceOverrides = const [],
     List<ProjectDependency>? dependencies,
   }) : dependencies = dependencies ?? [];
 
@@ -60,6 +65,12 @@ final class ProjectMember {
   String dartVersion;
   String flutterVersion;
   final bool usesFlutter;
+  final bool inWorkspace;
+  final List<String> workspaceOverrides;
+
+  Iterable<ProjectDependency> get visibleDependencies =>
+      dependencies.where((entry) => entry.source != DependencySource.sdk);
+
   final List<ProjectDependency> dependencies;
 
   bool get isFlutter =>
@@ -76,6 +87,9 @@ final class ProjectMember {
     dartVersion: _savedVersion(json, 'dartVersion', 'dartRequirement'),
     flutterVersion: _savedVersion(json, 'flutterVersion', 'flutterRequirement'),
     usesFlutter: json['usesFlutter'] as bool,
+    inWorkspace: json['inWorkspace'] as bool? ?? false,
+    workspaceOverrides:
+        (json['workspaceOverrides'] as List?)?.cast<String>() ?? const [],
     dependencies: (json['dependencies'] as List)
         .map(
           (entry) => ProjectDependency.fromJson(entry as Map<String, dynamic>),
@@ -89,8 +103,32 @@ final class ProjectMember {
     'dartVersion': dartVersion,
     'flutterVersion': flutterVersion,
     'usesFlutter': usesFlutter,
+    if (inWorkspace) 'inWorkspace': true,
+    if (workspaceOverrides.isNotEmpty) 'workspaceOverrides': workspaceOverrides,
     'dependencies': dependencies.map((entry) => entry.toJson()).toList(),
   };
+}
+
+const projectIconSize = 96;
+
+// Older snapshots have no icon. Ignore malformed or oversized backup thumbnails.
+Uint8List? _readIcon(Object? value) {
+  if (value is! String || value.length > 65536) return null;
+  try {
+    final bytes = base64Decode(value);
+    if (bytes.length < 24) return null;
+    final data = ByteData.sublistView(bytes);
+    if (data.getUint32(0) != 0x89504e47 ||
+        data.getUint32(4) != 0x0d0a1a0a ||
+        data.getUint32(12) != 0x49484452 ||
+        data.getUint32(16) > projectIconSize ||
+        data.getUint32(20) > projectIconSize) {
+      return null;
+    }
+    return bytes;
+  } on FormatException {
+    return null;
+  }
 }
 
 final class ProjectDraft {
@@ -98,11 +136,16 @@ final class ProjectDraft {
     this.name = '',
     List<ProjectMember>? members,
     this.importedFromPubspec = false,
-  }) : members = members ?? [ProjectMember()];
+    this.iconPng,
+    bool? isMonorepo,
+  }) : isMonorepo = isMonorepo ?? (members?.length ?? 0) > 1,
+       members = members ?? [ProjectMember()];
 
   String name;
+  Uint8List? iconPng;
   final List<ProjectMember> members;
   final bool importedFromPubspec;
+  final bool isMonorepo;
 
   factory ProjectDraft.fromJson(Map<String, dynamic> json) {
     final members = (json['members'] as List)
@@ -111,6 +154,8 @@ final class ProjectDraft {
     return ProjectDraft(
       name: json['name'] as String,
       members: members,
+      iconPng: _readIcon(json['iconPng']),
+      isMonorepo: json['isMonorepo'] as bool?,
       importedFromPubspec:
           json['importedFromPubspec'] as bool? ??
           (members.length > 1 ||
@@ -121,6 +166,8 @@ final class ProjectDraft {
   Map<String, Object> toJson() => {
     'name': name,
     'importedFromPubspec': importedFromPubspec,
+    if (iconPng case final icon?) 'iconPng': base64Encode(icon),
+    'isMonorepo': isMonorepo,
     'members': members.map((entry) => entry.toJson()).toList(),
   };
 
@@ -128,17 +175,23 @@ final class ProjectDraft {
   ({ProjectDraft draft, List<String> replaced}) mergeReimport(
     ProjectDraft imported,
   ) {
-    final draft = ProjectDraft.fromJson(imported.toJson());
+    final incoming = {
+      for (final member in imported.members)
+        member.name: ProjectMember.fromJson(member.toJson()),
+    };
     final replaced = <String>[];
-    draft.name = name;
+    final merged = <ProjectMember>[];
     for (final previous in members) {
-      final next = draft.members
-          .where((member) => member.name == previous.name)
-          .firstOrNull;
+      final next = incoming.remove(previous.name);
       if (next == null) {
-        if (previous.name.isNotEmpty) replaced.add(previous.name);
+        if (isMonorepo) {
+          merged.add(ProjectMember.fromJson(previous.toJson()));
+        } else if (previous.name.isNotEmpty) {
+          replaced.add(previous.name);
+        }
         continue;
       }
+      merged.add(next);
       if (next.dartVersion != previous.dartVersion ||
           next.flutterVersion != previous.flutterVersion ||
           next.version != previous.version) {
@@ -162,6 +215,15 @@ final class ProjectDraft {
         }
       }
     }
+    merged.addAll(incoming.values);
+    replaced.addAll(incoming.keys);
+    final draft = ProjectDraft(
+      name: name,
+      members: merged,
+      iconPng: iconPng,
+      isMonorepo: isMonorepo,
+      importedFromPubspec: true,
+    );
     if (replaced.isEmpty) replaced.add(draft.name);
     return (draft: draft, replaced: replaced);
   }
@@ -169,10 +231,13 @@ final class ProjectDraft {
   bool get isValid =>
       name.trim().isNotEmpty &&
       members.isNotEmpty &&
+      (isMonorepo || members.length == 1) &&
       members.map((member) => member.name).toSet().length == members.length &&
       members.every(
         (member) =>
-            (members.length == 1 || member.name.isNotEmpty) &&
+            (!isMonorepo ||
+                (member.name.trim().isNotEmpty &&
+                    member.name == member.name.trim())) &&
             validVersion(member.version) &&
             [
               member.dartVersion,

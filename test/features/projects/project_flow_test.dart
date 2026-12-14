@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +23,7 @@ import 'package:trelza_peekpub/features/package_page/domain/package_details.dart
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/screens/package_page.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
+import 'package:trelza_peekpub/features/projects/data/pubspec_import.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_overview_card.dart';
 import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
@@ -307,6 +309,239 @@ void main() {
       find.descendant(of: normalRow, matching: find.text(loc.packageUpToDate)),
       findsOneWidget,
     );
+    await _finish(tester, repository);
+  });
+
+  test(
+    'file picker validates all filenames, sizes and package identities',
+    () async {
+      final original = FilePickerPlatform.instance;
+      addTearDown(() => FilePickerPlatform.instance = original);
+      Future<ProjectDraft?> pick(List<PlatformFile> files, {bool mono = true}) {
+        FilePickerPlatform.instance = _Picker(
+          Completer<List<PlatformFile>>()..complete(files),
+        );
+        return pickPubspecs('Choose', isMonorepo: mono);
+      }
+
+      final files = [
+        _Manifest(),
+        _Manifest('pubspec.yaml', 'name: core'),
+        _Manifest('pubspec (12).yaml', 'name: web_app'),
+      ];
+      expect((await pick(files))!.members, hasLength(3));
+      expect(await pick([]), isNull);
+      await expectLater(
+        pick(files, mono: false),
+        throwsA(isA<MultiplePubspecsException>()),
+      );
+      for (final bad in [
+        _Manifest('pubspec (a).yaml', 'name: other'),
+        _Manifest('pubspec (1).yalm', 'name: other'),
+        _Manifest('unrelated.yaml', 'name: other'),
+        _Manifest('pubspec (1).yaml'),
+        _Manifest('pubspec.yaml', 'name: ['),
+        _Manifest('pubspec.yaml', 'x' * 1048577),
+      ]) {
+        await expectLater(
+          pick([_Manifest(), bad]),
+          throwsA(isA<PubspecImportException>()),
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'manual monorepo retains the second section when removing the first',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repository = await _launch(tester);
+      await tester.tap(find.text('Add Project'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Monorepo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Manual'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('Project name'), 'Repo');
+      await tester.enterText(_field('Member package'), 'app');
+      await tester.tap(find.text('Add member'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('Member package').last, 'core');
+      await tester.tap(find.byTooltip('Remove member').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove member').last);
+      await tester.pumpAndSettle();
+      expect(find.text('core'), findsOneWidget);
+      expect(find.byTooltip('Remove member'), findsNothing);
+      await tester.tap(_editorSave());
+      await tester.pumpAndSettle();
+      final draft = (await _read(tester, repository)).single.draft;
+      expect(draft.isMonorepo, isTrue);
+      expect(draft.members.single.name, 'core');
+      await _finish(tester, repository);
+    },
+  );
+
+  testWidgets(
+    'monorepo sheet and editor fit scaled Malayalam on a narrow screen',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repository = await _launch(
+        tester,
+        locale: const Locale('ml'),
+        themeMode: ThemeMode.dark,
+        textScaler: const TextScaler.linear(1.6),
+      );
+      final loc = AppLocalizations.of(
+        tester.element(find.byType(ProjectsPage)),
+      )!;
+      for (final label in [
+        loc.projectAdd,
+        loc.projectMonorepo,
+        loc.projectManual,
+      ]) {
+        await tester.ensureVisible(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      await tester.scrollUntilVisible(
+        find.text(loc.projectAddMember),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(loc.projectAddMember), findsOneWidget);
+      await _finish(tester, repository);
+    },
+  );
+
+  testWidgets('numbered manifests form one project and SDK rows stay hidden', (
+    tester,
+  ) async {
+    final original = FilePickerPlatform.instance;
+    addTearDown(() => FilePickerPlatform.instance = original);
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    FilePickerPlatform.instance = _Picker(
+      Completer<List<PlatformFile>>()..complete([
+        _Manifest(
+          'pubspec.yaml',
+          'name: app\ndependencies:\n  flutter: {sdk: flutter}\n  flutter_bloc: any\ndev_dependencies:\n  flutter_test: {sdk: flutter}',
+        ),
+        _Manifest(
+          'pubspec (1).yaml',
+          'name: core\ndependencies:\n  flutter_localizations: {sdk: flutter}',
+        ),
+      ]),
+    );
+    final repository = await _launch(tester);
+    await tester.tap(find.text('Add Project'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Monorepo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pubspec'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field('Project name'), 'Repo');
+    expect(find.text('flutter_bloc'), findsOneWidget);
+    expect(find.text('flutter'), findsNothing);
+    expect(find.text('flutter_test'), findsNothing);
+    expect(find.text('flutter_localizations'), findsNothing);
+    expect(find.text('(1)'), findsOneWidget);
+    expect(find.text('(0)'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove dependency'));
+    await tester.pumpAndSettle();
+    await tester.tap(_editorSave());
+    await tester.pumpAndSettle();
+    final draft = (await _read(tester, repository)).single.draft;
+    expect(draft.members.map((m) => m.name), ['app', 'core']);
+    expect(draft.members.first.isFlutter, isTrue);
+    expect(draft.members.first.dependencies.map((d) => d.name), [
+      'flutter',
+      'flutter_test',
+    ]);
+    expect(draft.publicPackages, isEmpty);
+    FilePickerPlatform.instance = _Picker(
+      Completer<List<PlatformFile>>()..complete([
+        _Manifest('pubspec (2).yaml', 'name: core\nversion: 2.0.0'),
+      ]),
+    );
+    await tester.tap(
+      find.byWidgetPredicate((widget) => widget is PopupMenuButton),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Re-import pubspecs'));
+    await tester.pumpAndSettle();
+    expect(find.text('flutter'), findsNothing);
+    await tester.tap(_editorSave());
+    await tester.pumpAndSettle();
+    final updated = (await _read(tester, repository)).single.draft;
+    expect(updated.members.first.isFlutter, isTrue);
+    expect(updated.members.last.version, '2.0.0');
+    expect(updated.name, 'Repo');
+    await _finish(tester, repository);
+  });
+
+  testWidgets('project icon can be picked, saved, reopened and removed', (
+    tester,
+  ) async {
+    final original = FilePickerPlatform.instance;
+    final picker = _Picker();
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = original);
+    final repository = await _launch(tester);
+    await tester.tap(find.text('Add Project'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manual'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field('Project name'), 'Example');
+    expect(find.byIcon(Icons.folder), findsOneWidget);
+    await tester.tap(find.text('Choose icon'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.folder), findsOneWidget);
+
+    Future<void> choose(String label, PlatformFile file) async {
+      picker.icon = file;
+      final button = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, label),
+      );
+      // The engine image codec completes outside the fake test clock.
+      await tester.runAsync(button.onPressed! as Future<void> Function());
+      await tester.pumpAndSettle();
+    }
+
+    final logo = await tester.runAsync(
+      () => rootBundle.load('assets/logo/logo.png'),
+    );
+    await choose(
+      'Choose icon',
+      _Manifest.bytes('logo.png', Uint8List.sublistView(logo!)),
+    );
+    expect(find.text('Change icon'), findsOneWidget);
+    await choose('Change icon', _Manifest('bad.png', 'not an image'));
+    expect(find.textContaining('Couldn’t load the icon'), findsOneWidget);
+    expect(await _read(tester, repository), isEmpty);
+    await tester.tap(_editorSave());
+    await tester.pumpAndSettle();
+    final saved = (await _read(tester, repository)).single.draft;
+    final png = saved.iconPng!;
+    expect(ByteData.sublistView(png).getUint32(20), projectIconSize);
+    expect(saved.mergeReimport(ProjectDraft()).draft.iconPng, png);
+    expect(find.byType(Image), findsWidgets);
+    await tester.tap(
+      find.byWidgetPredicate((widget) => widget is PopupMenuButton),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit project'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove icon'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.folder), findsOneWidget);
+    await tester.tap(_editorSave());
+    await tester.pumpAndSettle();
+    expect((await _read(tester, repository)).single.draft.iconPng, isNull);
     await _finish(tester, repository);
   });
 
@@ -664,6 +899,7 @@ Future<ProjectsRepository> _launch(
   DateTime? packageReleaseDate,
   bool? packageDiscontinued,
   List<ProjectSdkFeedsCompanion> sdkFeeds = const [],
+  Locale? locale,
   ThemeMode? themeMode,
   TextScaler? textScaler,
 }) async {
@@ -721,6 +957,7 @@ Future<ProjectsRepository> _launch(
         ),
       ],
       child: MaterialApp.router(
+        locale: locale,
         theme: themeMode == null ? null : lightmode,
         darkTheme: themeMode == null ? null : darkmode,
         themeMode: themeMode,
@@ -745,6 +982,26 @@ class _Picker extends FilePickerPlatform {
   final Completer<List<PlatformFile>>? pending;
   bool opened = false;
 
+  PlatformFile? icon;
+
+  @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    expect(allowedExtensions, contains('png'));
+    return icon;
+  }
+
   @override
   Future<List<PlatformFile>> pickFiles({
     String? dialogTitle,
@@ -766,12 +1023,16 @@ class _Picker extends FilePickerPlatform {
 }
 
 final class _Manifest extends PlatformFile {
-  final _bytes = utf8.encode(
-    'name: imported_app\ndependencies:\n  http: ^1.0.0\n',
-  );
+  _Manifest.bytes(this.name, this._bytes);
 
+  _Manifest([
+    this.name = 'pubspec.yaml',
+    String source = 'name: imported_app\ndependencies:\n  http: ^1.0.0\n',
+  ]) : _bytes = utf8.encode(source);
+
+  final Uint8List _bytes;
   @override
-  String get name => 'pubspec.yaml';
+  final String name;
 
   @override
   Uri get uri => Uri.parse('memory:pubspec.yaml');

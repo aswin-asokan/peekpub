@@ -4,10 +4,13 @@ import 'dart:convert';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
+import 'package:trelza_peekpub/features/projects/data/project_icon_picker.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_controls.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_icon.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
@@ -40,6 +43,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
   final _versionControllers = <ProjectDependency, TextEditingController>{};
   StreamSubscription<Object>? _packagesSubscription;
   bool _saving = false;
+  bool _pickingIcon = false;
   bool _confirming = false;
   bool _closing = false;
 
@@ -100,10 +104,66 @@ class _ProjectEditorState extends State<ProjectEditor> {
     });
   }
 
+  Future<void> _chooseIcon() async {
+    final logger = context.read<AppLogger?>();
+    setState(() => _pickingIcon = true);
+    logger?.record(LogEvent.projectIcon, LogOutcome.started);
+    try {
+      final bytes = await pickProjectIcon(context.loc.projectChooseIcon);
+      logger?.record(
+        LogEvent.projectIcon,
+        bytes == null ? LogOutcome.cancelled : LogOutcome.succeeded,
+      );
+      if (mounted && !_closing && bytes != null) _draft.iconPng = bytes;
+    } catch (error) {
+      logger?.record(
+        LogEvent.projectIcon,
+        LogOutcome.failed,
+        failure: error is FormatException
+            ? LogFailure.invalidInput
+            : LogFailure.unavailable,
+      );
+      if (mounted && !_closing) {
+        context.showMessage(context.loc.projectIconFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _pickingIcon = false);
+    }
+  }
+
+  Future<void> _removeMember(ProjectMember member) async {
+    final confirmed = await confirmProjectAction(
+      context,
+      context.loc.projectRemoveMember,
+      message: member.name.isEmpty ? null : member.name,
+    );
+    if (!mounted || !confirmed || _draft.members.length == 1) return;
+    setState(() {
+      _draft.members.remove(member);
+      for (final dependency in member.dependencies) {
+        _versionControllers.remove(dependency)?.dispose();
+      }
+    });
+  }
+
+  bool _showErrors = false;
+
+  bool _invalidName(ProjectMember member) =>
+      _draft.isMonorepo &&
+      (member.name.isEmpty ||
+          _draft.members.any(
+            (other) => other != member && other.name == member.name,
+          ));
+
   Future<void> _save() async {
     if (_saving || _closing) return;
     if (!_draft.isValid) {
-      context.showMessage(context.loc.projectInvalid);
+      setState(() => _showErrors = true);
+      context.showMessage(
+        _draft.members.any(_invalidName)
+            ? context.loc.projectUniqueMember
+            : context.loc.projectInvalid,
+      );
       return;
     }
     setState(() => _saving = true);
@@ -168,7 +228,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
                 end: AppStyles.feedbackInset,
               ),
               child: FilledButton(
-                onPressed: _saving ? null : _save,
+                onPressed: _saving || _pickingIcon ? null : _save,
                 child: Text(loc.projectSave),
               ),
             ),
@@ -187,12 +247,40 @@ class _ProjectEditorState extends State<ProjectEditor> {
                       children: [
                         _EditorCard(
                           children: [
+                            Row(
+                              spacing: AppStyles.smallGap,
+                              children: [
+                                ProjectIcon(_draft.iconPng, size: 48),
+                                Flexible(
+                                  child: TextButton(
+                                    onPressed: _saving || _pickingIcon
+                                        ? null
+                                        : _chooseIcon,
+                                    child: Text(
+                                      _draft.iconPng == null
+                                          ? loc.projectChooseIcon
+                                          : loc.projectChangeIcon,
+                                    ),
+                                  ),
+                                ),
+                                if (_draft.iconPng != null)
+                                  IconButton(
+                                    tooltip: loc.projectRemoveIcon,
+                                    onPressed: _saving || _pickingIcon
+                                        ? null
+                                        : () => setState(
+                                            () => _draft.iconPng = null,
+                                          ),
+                                    icon: const Icon(Icons.close),
+                                  ),
+                              ],
+                            ),
                             _field(
                               loc.projectName,
                               _draft.name,
                               (value) => _draft.name = value,
                             ),
-                            if (_draft.members.length == 1)
+                            if (!_draft.isMonorepo)
                               ..._memberFields(_draft.members.single),
                           ],
                         ),
@@ -213,113 +301,22 @@ class _ProjectEditorState extends State<ProjectEditor> {
                     ),
                   ),
                 ),
-                for (final member in _draft.members) ...[
+                for (final member in _draft.members) ..._memberSlivers(member),
+                if (_draft.isMonorepo)
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.only(top: AppStyles.sectionGap),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (_draft.members.length > 1) ...[
-                            _EditorCard(children: _memberFields(member)),
-                            const SizedBox(height: AppStyles.sectionGap),
-                          ],
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: AppStyles.smallGap,
-                            runSpacing: AppStyles.smallGap,
-                            children: [
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: AppStyles.smallGap,
-                                children: [
-                                  Text(
-                                    loc.projectDependencies,
-                                    style: context.textTheme.titleMedium,
-                                  ),
-                                  MetadataBadge(
-                                    '(${member.dependencies.length})',
-                                  ),
-                                ],
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.add),
+                        label: Text(loc.projectAddMember),
+                        onPressed: _saving
+                            ? null
+                            : () => setState(
+                                () => _draft.members.add(ProjectMember()),
                               ),
-                              FilledButton.tonalIcon(
-                                icon: const Icon(Icons.add),
-                                label: Text(loc.projectAddDependency),
-                                onPressed: _saving ? null : () => _add(member),
-                              ),
-                            ],
-                          ),
-                        ],
                       ),
                     ),
                   ),
-                  SliverList.builder(
-                    itemCount: member.dependencies.length,
-                    itemBuilder: (context, index) {
-                      final dependency = member.dependencies[index];
-                      return Padding(
-                        key: ObjectKey(dependency),
-                        padding: const EdgeInsets.only(top: AppStyles.itemGap),
-                        child: _EditorCard(
-                          spacing: AppStyles.languageGap,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    dependency.name,
-                                    style: context.textTheme.titleMedium,
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: loc.projectRemoveDependency,
-                                  color: context.accentColor,
-                                  icon: const Icon(Icons.close),
-                                  onPressed: _saving
-                                      ? null
-                                      : () => setState(() {
-                                          member.dependencies.remove(
-                                            dependency,
-                                          );
-                                          _versionControllers
-                                              .remove(dependency)
-                                              ?.dispose();
-                                        }),
-                                ),
-                              ],
-                            ),
-                            _field(
-                              loc.version,
-                              dependency.version,
-                              (value) =>
-                                  setState(() => dependency.version = value),
-                              controller: _versionController(dependency),
-                            ),
-                            if (_latestVersions[dependency.name]
-                                case final latest?)
-                              _checkboxRow(
-                                label:
-                                    '${loc.projectUseLatestVersion} (v$latest)',
-                                value: dependency.version == latest,
-                                onChanged: (useLatest) => setState(() {
-                                  final next = useLatest ? latest : '';
-                                  dependency.version = next;
-                                  _versionController(dependency).text = next;
-                                }),
-                              ),
-                            _checkboxRow(
-                              label: loc.projectDevDependency,
-                              value: dependency.dev,
-                              onChanged: (value) =>
-                                  setState(() => dependency.dev = value),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ],
                 const SliverToBoxAdapter(
                   child: SizedBox(height: AppStyles.feedbackInset),
                 ),
@@ -331,6 +328,132 @@ class _ProjectEditorState extends State<ProjectEditor> {
     );
   }
 
+  List<Widget> _memberSlivers(ProjectMember member) {
+    final loc = context.loc;
+    final visible = member.visibleDependencies.toList();
+    return [
+      SliverToBoxAdapter(
+        key: ObjectKey(member),
+        child: Padding(
+          padding: const EdgeInsets.only(top: AppStyles.sectionGap),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_draft.isMonorepo) ...[
+                _EditorCard(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${loc.projectMember} ${_draft.members.indexOf(member) + 1}',
+                            style: context.textTheme.titleMedium,
+                          ),
+                        ),
+                        if (_draft.members.length > 1)
+                          IconButton(
+                            tooltip: loc.projectRemoveMember,
+                            onPressed: _saving
+                                ? null
+                                : () => _removeMember(member),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                      ],
+                    ),
+                    ..._memberFields(member),
+                  ],
+                ),
+                const SizedBox(height: AppStyles.sectionGap),
+              ],
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppStyles.smallGap,
+                runSpacing: AppStyles.smallGap,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppStyles.smallGap,
+                    children: [
+                      Text(
+                        loc.projectDependencies,
+                        style: context.textTheme.titleMedium,
+                      ),
+                      MetadataBadge('(${visible.length})'),
+                    ],
+                  ),
+                  FilledButton.tonalIcon(
+                    icon: const Icon(Icons.add),
+                    label: Text(loc.projectAddDependency),
+                    onPressed: _saving ? null : () => _add(member),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      SliverList.builder(
+        key: ObjectKey(member.dependencies),
+        itemCount: visible.length,
+        itemBuilder: (context, index) {
+          final dependency = visible[index];
+          return Padding(
+            key: ObjectKey(dependency),
+            padding: const EdgeInsets.only(top: AppStyles.itemGap),
+            child: _EditorCard(
+              spacing: AppStyles.languageGap,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        dependency.name,
+                        style: context.textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: loc.projectRemoveDependency,
+                      color: context.accentColor,
+                      icon: const Icon(Icons.close),
+                      onPressed: _saving
+                          ? null
+                          : () => setState(() {
+                              member.dependencies.remove(dependency);
+                              _versionControllers.remove(dependency)?.dispose();
+                            }),
+                    ),
+                  ],
+                ),
+                _field(
+                  loc.version,
+                  dependency.version,
+                  (value) => setState(() => dependency.version = value),
+                  controller: _versionController(dependency),
+                ),
+                if (_latestVersions[dependency.name] case final latest?)
+                  _checkboxRow(
+                    label: '${loc.projectUseLatestVersion} (v$latest)',
+                    value: dependency.version == latest,
+                    onChanged: (useLatest) => setState(() {
+                      final next = useLatest ? latest : '';
+                      dependency.version = next;
+                      _versionController(dependency).text = next;
+                    }),
+                  ),
+                _checkboxRow(
+                  label: loc.projectDevDependency,
+                  value: dependency.dev,
+                  onChanged: (value) => setState(() => dependency.dev = value),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    ];
+  }
+
   List<Widget> _memberFields(ProjectMember member) {
     final loc = context.loc;
     return [
@@ -339,7 +462,13 @@ class _ProjectEditorState extends State<ProjectEditor> {
         first: _field(
           loc.projectMember,
           member.name,
-          (value) => member.name = value,
+          (value) {
+            member.name = value;
+            if (_showErrors) setState(() {});
+          },
+          error: _showErrors && _invalidName(member)
+              ? loc.projectUniqueMember
+              : null,
         ),
         second: _field(
           loc.projectMemberVersion,
@@ -397,6 +526,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
     String initial,
     ValueChanged<String> change, {
     TextEditingController? controller,
+    String? error,
   }) {
     final muted = context.mutedTextColor;
     final accent = context.accentColor;
@@ -415,6 +545,8 @@ class _ProjectEditorState extends State<ProjectEditor> {
       ),
       decoration: InputDecoration(
         labelText: label,
+        errorText: error,
+        errorMaxLines: 4,
         labelStyle: labelStyle,
         floatingLabelStyle: labelStyle.copyWith(color: accent),
         contentPadding: const EdgeInsets.symmetric(

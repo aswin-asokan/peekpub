@@ -29,6 +29,47 @@ void main() {
     await logger.flush();
   });
 
+  test('partial imports retain workspace resolution and one project ID', () async {
+    const client =
+        'name: app\nresolution: workspace\ndependencies:\n  core: any\n  local: any\n  http: ^1.0.0';
+    final initial = parsePubspecs([
+      (
+        'root',
+        'name: repo\nworkspace: [app, core]\ndependency_overrides:\n  local: {path: ../local}',
+      ),
+      ('app', client),
+      ('core', 'name: core\nresolution: workspace'),
+    ]);
+    final id = await repository.save(initial);
+    final saved = (await repository.loadProjects()).single;
+    final update = parsePubspecs(
+      [
+        ('app', '$client\nversion: 1.2.3'),
+        ('web', 'name: web_app\ndependencies:\n  http: ^2.0.0'),
+      ],
+      previous: saved.draft,
+      isMonorepo: true,
+    );
+    final merged = saved.draft.mergeReimport(update).draft;
+    expect(await repository.save(merged, previous: saved.row), id);
+    final draft = (await repository.loadProjects()).single.draft;
+    expect(draft.members.map((m) => m.name), [
+      'repo',
+      'app',
+      'core',
+      'web_app',
+    ]);
+    expect(draft.members[1].version, '1.2.3');
+    expect(draft.members[1].dependencies.map((d) => d.source), [
+      DependencySource.workspace,
+      DependencySource.overridden,
+      DependencySource.pub,
+    ]);
+    expect(draft.publicPackages, {'http'});
+    expect(draft.members[1].dependencies.last.version, '^1.0.0');
+    expect(draft.members.last.dependencies.single.version, '^2.0.0');
+  });
+
   test('loads previously saved version fields as one editable value', () {
     final member = ProjectMember.fromJson({
       'name': 'client',

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/features/projects/domain/project_summary.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_icon.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
@@ -25,7 +26,6 @@ class ProjectOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final colors = context.colorScheme;
 
     final accent = context.accentColor;
     final muted = context.mutedTextColor;
@@ -34,7 +34,7 @@ class ProjectOverviewCard extends StatelessWidget {
         : 'Dart';
     final source = !draft.importedFromPubspec
         ? loc.projectManual
-        : draft.members.length == 1
+        : !draft.isMonorepo
         ? 'pubspec.yaml'
         : loc.projectPubspec;
     final sdkVersions = draft.members
@@ -61,21 +61,18 @@ class ProjectOverviewCard extends StatelessWidget {
         Row(
           spacing: AppStyles.languageGap,
           children: [
-            Ink(
-              padding: const EdgeInsets.all(AppStyles.smallGap),
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                borderRadius: BorderRadius.circular(AppStyles.languageGap),
-              ),
-              child: Icon(Icons.folder, color: colors.onPrimaryContainer),
-            ),
+            ProjectIcon(draft.iconPng),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(draft.name, style: context.textTheme.titleMedium),
                   Text(
-                    '$source · $type',
+                    [
+                      if (draft.isMonorepo) loc.projectMonorepo,
+                      source,
+                      type,
+                    ].join(' · '),
                     style: context.textTheme.bodySmall?.copyWith(color: muted),
                   ),
                 ],

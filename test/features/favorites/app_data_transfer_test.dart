@@ -50,6 +50,9 @@ void main() {
       );
       final newProject = ProjectDraft(
         name: 'New App',
+        iconPng: base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        ),
         members: [
           ProjectMember(
             name: 'new_app',
@@ -109,6 +112,7 @@ void main() {
         'Shared App',
         'New App',
       ]);
+      expect(receivedProjects.last.draft.iconPng, newProject.iconPng);
       final syncedPackages = await otherProjects.watchPackages().first;
       expect(
         syncedPackages.map((pkg) => pkg.name),

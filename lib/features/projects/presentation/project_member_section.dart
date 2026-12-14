@@ -35,9 +35,7 @@ class ProjectMemberSection extends StatelessWidget {
     final loc = context.loc;
     final flutter = feeds[ProjectSdkService.flutter];
     final dart = member.isFlutter ? flutter : feeds[ProjectSdkService.dart];
-    final visibleDependencies = member.dependencies.where(
-      (entry) => entry.source != DependencySource.sdk,
-    );
+    final visibleDependencies = member.visibleDependencies;
     final dependencies = visibleDependencies.where((entry) => !entry.dev);
     final devDependencies = visibleDependencies.where((entry) => entry.dev);
     return Padding(

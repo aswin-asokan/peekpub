@@ -17,6 +17,14 @@ Trelza PeekPub is a clean and lightweight pub.dev tracker app built to help deve
 - Multi-language support (English, Spanish, Hindi, Malayalam)
 - Light and dark themes with a Dark mode switch in Settings (follows system preferences until you choose)
     
+### Creating a project
+
+In **Add Project**, choose **Normal** for one package or **Monorepo** for related packages. Use **Manual** to enter details or **Pubspec** to select manifests. Monorepos accept one or more files, including numbered copies such as `pubspec (1).yaml`. Each package needs a unique YAML `name`. Review the sections and tap **Save**.
+
+Use **Choose icon** in the project editor to select a PNG, JPEG, WebP or GIF. PeekPub saves a small, static thumbnail with the project. Remove it to restore the default folder icon.
+
+Re-importing selected monorepo packages updates matching names and adds new ones. Other members stay in the project until you remove them in the editor. SDK dependencies are kept for SDK tracking and hidden from the package list.
+
 ### 🧩 Future Plans
 - In-app chatbot support for suggestions and help
 
