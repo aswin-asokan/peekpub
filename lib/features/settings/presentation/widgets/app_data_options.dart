@@ -8,6 +8,7 @@ import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart
 import 'package:trelza_peekpub/features/settings/data/app_data_transfer.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_options.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 
 class AppDataOptions extends StatefulWidget {
@@ -33,7 +34,7 @@ class _AppDataOptionsState extends State<AppDataOptions> {
     final status = await widget.transfer.exportData(context.loc.exportData);
     if (!mounted) return;
     setState(() => _busy = false);
-    _feedback(switch (status) {
+    context.showMessage(switch (status) {
       DataTransferStatus.done => context.loc.dataExported,
       DataTransferStatus.downloadStarted => context.loc.dataDownloadStarted,
       DataTransferStatus.cancelled => null,
@@ -60,7 +61,7 @@ class _AppDataOptionsState extends State<AppDataOptions> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    _feedback(switch (result.status) {
+    context.showMessage(switch (result.status) {
       DataTransferStatus.done => context.loc.dataImported(
         result.added,
         result.skipped,
@@ -69,12 +70,6 @@ class _AppDataOptionsState extends State<AppDataOptions> {
       DataTransferStatus.invalid => context.loc.dataInvalid,
       _ => context.loc.dataImportFailed,
     });
-  }
-
-  void _feedback(String? message) {
-    if (message == null) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

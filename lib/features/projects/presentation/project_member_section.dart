@@ -5,9 +5,10 @@ import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
-import 'package:trelza_peekpub/shared/ui/update_status_colors.dart';
 import 'package:trelza_peekpub/shared/widgets/metadata_badge.dart';
+import 'package:trelza_peekpub/shared/widgets/outlined_card.dart';
 import 'package:trelza_peekpub/shared/widgets/package_maintenance_badge.dart';
+import 'package:trelza_peekpub/shared/widgets/package_update.dart';
 
 class ProjectMemberSection extends StatelessWidget {
   const ProjectMemberSection({
@@ -146,12 +147,10 @@ class _SdkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final colors = context.colorScheme;
-    final accent = colors.brightness == Brightness.dark
-        ? colors.onPrimary
-        : colors.tertiary;
+    final accent = context.accentColor;
     final hasUpdate = projectVersionHasUpdate(version, latest);
-    return _DetailCard(
+    return OutlinedCard(
+      borderColor: _borderColor(context),
       children: [
         Row(
           spacing: AppStyles.smallGap,
@@ -181,7 +180,7 @@ class _SdkCard extends StatelessWidget {
               : '${loc.projectLatest}: $latest',
           style: context.textTheme.bodySmall,
         ),
-        if (hasUpdate != null) _updateBadge(context, hasUpdate),
+        if (hasUpdate != null) UpdateStatusBadge(hasUpdate: hasUpdate),
         if (stale) Text(loc.projectStale, style: context.textTheme.bodySmall),
       ],
     );
@@ -204,9 +203,7 @@ class _DependencyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final muted = dark ? colors.onSecondary : colors.onTertiary;
+
     final pub = entry.source == DependencySource.pub;
     final latest = pub ? release?.latest : null;
     final date = pub ? release?.publishedAt : null;
@@ -230,7 +227,8 @@ class _DependencyCard extends StatelessWidget {
       DependencySource.overridden => loc.projectSourceOverride,
       DependencySource.pub || DependencySource.sdk => null,
     };
-    return _DetailCard(
+    return OutlinedCard(
+      borderColor: _borderColor(context),
       onTap: onTap,
       children: [
         Row(
@@ -256,7 +254,7 @@ class _DependencyCard extends StatelessWidget {
             children: [
               if (source != null) MetadataBadge(source),
               if (versionLabel != null) MetadataBadge(versionLabel),
-              if (hasUpdate != null) _updateBadge(context, hasUpdate),
+              if (hasUpdate != null) UpdateStatusBadge(hasUpdate: hasUpdate),
               if (warning != null) PackageMaintenanceBadge(status: warning),
             ],
           ),
@@ -271,42 +269,14 @@ class _DependencyCard extends StatelessWidget {
           Text(loc.projectStale, style: context.textTheme.bodySmall),
         if (date != null || showMarkUpdated) ...[
           Divider(color: _borderColor(context)),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppStyles.smallGap,
-              runSpacing: AppStyles.smallGap,
-              children: [
-                if (date != null)
-                  Text(
-                    '${loc.projectReleaseDate} · ${context.formatShortDate(date)}',
-                    style: context.textTheme.bodySmall?.copyWith(color: muted),
-                  ),
-                if (showMarkUpdated)
-                  OutlinedButton.icon(
-                    onPressed: onMarkUpdated == null
-                        ? null
-                        : () => onMarkUpdated!(entry, latest),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: context.textTheme.bodySmall?.color,
-                      side: BorderSide(
-                        color: colors.outlineVariant.withValues(alpha: .45),
-                      ),
-                      shape: AppStyles.buttonShape(AppStyles.buttonRadius),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppStyles.inputInset,
-                        vertical: AppStyles.smallGap,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: const Icon(Icons.check, size: 18),
-                    label: Text(loc.markPackageUpdated),
-                  ),
-              ],
-            ),
+          PackageUpdateFooter(
+            dateLabel: date == null
+                ? null
+                : '${loc.projectReleaseDate} · ${context.formatShortDate(date)}',
+            showAction: showMarkUpdated,
+            onMarkUpdated: onMarkUpdated == null || !showMarkUpdated
+                ? null
+                : () => onMarkUpdated!(entry, latest),
           ),
         ],
       ],
@@ -314,49 +284,8 @@ class _DependencyCard extends StatelessWidget {
   }
 }
 
-class _DetailCard extends StatelessWidget {
-  const _DetailCard({required this.children, this.onTap});
-
-  final List<Widget> children;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppStyles.cardRadius),
-      side: BorderSide(color: _borderColor(context)),
-    );
-    final content = Padding(
-      padding: const EdgeInsets.all(AppStyles.feedbackInset),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppStyles.smallGap,
-        children: children,
-      ),
-    );
-    return Material(
-      color: context.colorScheme.secondary,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: onTap == null
-          ? content
-          : InkWell(onTap: onTap, customBorder: shape, child: content),
-    );
-  }
-}
-
 Color _borderColor(BuildContext context) {
   final colors = context.colorScheme;
   final dark = colors.brightness == Brightness.dark;
-  return (dark ? colors.onPrimary : colors.tertiary).withValues(
-    alpha: dark ? .32 : .22,
-  );
+  return context.accentColor.withValues(alpha: dark ? .32 : .22);
 }
-
-Widget _updateBadge(BuildContext context, bool hasUpdate) => MetadataBadge(
-  hasUpdate ? context.loc.packageUpdateAvailable : context.loc.packageUpToDate,
-  icon: hasUpdate ? Icons.arrow_upward : Icons.check,
-  updateStatus: hasUpdate
-      ? UpdateStatus.updateAvailable
-      : UpdateStatus.upToDate,
-);

@@ -6,6 +6,7 @@ import 'package:trelza_peekpub/features/home/presentation/widgets/list_end.dart'
 import 'package:trelza_peekpub/features/home/presentation/widgets/search_not_found.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
 
@@ -64,15 +65,7 @@ class PackageListBody extends StatelessWidget {
           slivers: [
             SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppStyles.feedbackInset),
-                  child: Text(
-                    context.loc.categoryEmpty,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
+              child: EmptyStateMessage(message: context.loc.categoryEmpty),
             ),
           ],
         );
@@ -123,7 +116,7 @@ class PackageListBody extends StatelessWidget {
         return ListCard(
           name: package.name,
           description: description == null || description.isEmpty
-              ? 'no description'
+              ? context.loc.noDescription
               : description,
           version: package.latestVersion,
           publishedAt: package.publishedAt,

@@ -1,25 +1,27 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:trelza_peekpub/core/app_metadata.dart';
+import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/core/logging/log_exporter.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_notifications.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
+import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_notifications_option.dart';
 import 'package:trelza_peekpub/features/settings/data/app_data_transfer.dart';
+import 'package:trelza_peekpub/features/settings/presentation/cubit/theme_cubit.dart';
+import 'package:trelza_peekpub/features/settings/presentation/settings_links.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/app_data_options.dart';
+import 'package:trelza_peekpub/features/settings/presentation/widgets/export_logs_option.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/favorite_notifications_option.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_options.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_toggle.dart';
-import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
-import 'package:trelza_peekpub/features/projects/presentation/project_notifications_option.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
-import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:trelza_peekpub/core/logging/app_logger.dart';
-import 'package:trelza_peekpub/core/logging/log_exporter.dart';
-import 'package:trelza_peekpub/features/settings/presentation/cubit/theme_cubit.dart';
-import 'package:trelza_peekpub/features/settings/presentation/settings_links.dart';
-import 'package:trelza_peekpub/features/settings/presentation/widgets/export_logs_option.dart';
-import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 
 class Settings extends StatelessWidget {
   const Settings({super.key, required this.onLanguage, required this.onAbout});
@@ -57,7 +59,7 @@ class Settings extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "Trelza PeekPub",
+                            AppMetadata.name,
                             style: context.textTheme.bodyLarge,
                           ),
                           Text(
@@ -118,20 +120,14 @@ class Settings extends StatelessWidget {
                       icon: HugeIcons.strokeRoundedShare08,
                       title: context.loc.more,
                       onTap: () {
-                        openSettingsLink(
-                          context,
-                          "https://trelza-apps.vercel.app/",
-                        );
+                        openSettingsLink(context, AppMetadata.website);
                       },
                     ),
                     SettingsOptions(
                       icon: HugeIcons.strokeRoundedCoffee03,
                       title: context.loc.coffee,
                       onTap: () {
-                        openSettingsLink(
-                          context,
-                          "https://buymeacoffee.com/aswin_asokan",
-                        );
+                        openSettingsLink(context, AppMetadata.support);
                       },
                     ),
                   ],
@@ -154,8 +150,7 @@ class _DarkModeOption extends StatelessWidget {
     final saved = await theme.setDarkMode(enabled);
     if (saved || !context.mounted) return;
 
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(context.loc.themeSaveFailed)));
+    context.showMessage(context.loc.themeSaveFailed);
   }
 
   @override
@@ -183,8 +178,7 @@ Future<void> _share(BuildContext context, AppLogger? logger) async {
   try {
     final result = await SharePlus.instance.share(
       ShareParams(
-        text:
-            '${context.loc.shareInfo}, https://github.com/aswin-asokan/peekpub/releases',
+        text: '${context.loc.shareInfo}, ${AppMetadata.releases}',
         sharePositionOrigin: _shareOrigin(context),
       ),
     );
@@ -200,8 +194,7 @@ Future<void> _share(BuildContext context, AppLogger? logger) async {
       failure: LogFailure.unavailable,
     );
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(context.loc.shareFailed)));
+    context.showMessage(context.loc.shareFailed);
   }
 }
 

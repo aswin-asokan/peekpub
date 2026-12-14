@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 
 class FavoriteButton extends StatefulWidget {
   const FavoriteButton({
@@ -29,9 +30,7 @@ class _FavoriteButtonState extends State<FavoriteButton> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (!success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.loc.favoriteStorageFailed)),
-      );
+      context.showMessage(context.loc.favoriteStorageFailed);
     }
   }
 

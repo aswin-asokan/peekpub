@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
-import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 import 'package:flutter_svg/svg.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:trelza_peekpub/core/app_metadata.dart';
 import 'package:trelza_peekpub/features/settings/presentation/settings_links.dart';
-import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
+import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 
 class About extends StatelessWidget {
   const About({super.key});
@@ -32,7 +33,7 @@ class About extends StatelessWidget {
                         spacing: AppStyles.itemGap,
                         children: [
                           Text(
-                            "Trelza PeekPub",
+                            AppMetadata.name,
                             style: context.textTheme.bodyLarge,
                           ),
                           Text(
@@ -93,10 +94,7 @@ class About extends StatelessWidget {
                       ),
                     ),
                     onPressed: () {
-                      openSettingsLink(
-                        context,
-                        "https://github.com/aswin-asokan/peekpub",
-                      );
+                      openSettingsLink(context, AppMetadata.repository);
                     },
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -112,7 +110,7 @@ class About extends StatelessWidget {
                         ),
                         Flexible(
                           child: Text(
-                            "Github Page",
+                            context.loc.githubPage,
                             style: context.textTheme.labelMedium,
                           ),
                         ),

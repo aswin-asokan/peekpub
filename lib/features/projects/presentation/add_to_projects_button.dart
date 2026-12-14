@@ -4,8 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_controls.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/widgets/app_bottom_sheet.dart';
 
 class AddToProjectsButton extends StatelessWidget {
   const AddToProjectsButton({super.key, required this.package, this.version});
@@ -24,12 +27,8 @@ class AddToProjectsButton extends StatelessWidget {
       tooltip: context.loc.projectAddTo,
       onPressed: () async {
         final result =
-            await showModalBottomSheet<({bool create, bool useLatest})>(
+            await showAppBottomSheet<({bool create, bool useLatest})>(
               context: context,
-              backgroundColor: context.colorScheme.secondary,
-              showDragHandle: true,
-              isScrollControlled: true,
-              useSafeArea: true,
               builder: (context) => _ProjectChecklist(
                 package: package,
                 version: version,
@@ -106,9 +105,7 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
         _selected.clear();
         _members.clear();
       });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.loc.projectStorageFailed)));
+      context.showMessage(context.loc.projectStorageFailed);
     }
   }
 
@@ -126,28 +123,14 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final accent = dark ? colors.onPrimary : colors.tertiary;
-    final muted = dark ? colors.onSecondary : colors.onTertiary;
-    final foreground = context.textTheme.bodySmall?.color;
+    final accent = context.accentColor;
+    final muted = context.mutedTextColor;
     final latest = widget.version;
-    final cardColor = Color.alphaBlend(
-      colors.primary.withValues(alpha: .08),
-      colors.secondary,
-    );
-    final actionStyle = FilledButton.styleFrom(
-      backgroundColor: dark
-          ? colors.primary
-          : Color.alphaBlend(
-              colors.primary.withValues(alpha: .35),
-              colors.secondary,
-            ),
-      foregroundColor: dark ? colors.onSurface : colors.tertiary,
-      shape: const StadiumBorder(),
+    final cardColor = context.projectOptionColor;
+    final actionStyle = projectActionStyle(
+      context,
       minimumSize: const Size.fromHeight(AppStyles.buttonMinHeight),
     );
-
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -158,19 +141,13 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
           builder: (context, snapshot) {
             final projects = snapshot.data;
             return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+              padding: AppStyles.sheetPadding,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: AppStyles.rowGap,
                 children: [
-                  Text(
-                    loc.projectAddTo,
-                    style: context.textTheme.headlineSmall?.copyWith(
-                      color: foreground,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  Text(loc.projectAddTo, style: context.projectSheetTitle),
                   if (snapshot.hasError)
                     TextButton(
                       onPressed: () => setState(
@@ -187,7 +164,7 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
                     if (latest != null && latest.isNotEmpty)
                       _latestVersionCard(
                         cardColor: cardColor,
-                        accent: accent,
+
                         muted: muted,
                         latest: latest,
                       ),
@@ -214,18 +191,15 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
                             height: 1,
                             color: accent.withValues(alpha: .24),
                           ),
-                          itemBuilder: (context, index) => _projectRow(
-                            projects[index],
-                            accent: accent,
-                            muted: muted,
-                          ),
+                          itemBuilder: (context, index) =>
+                              _projectRow(projects[index], muted: muted),
                         ),
                       ),
                     ),
                     if (latest != null && latest.isNotEmpty)
                       _latestVersionCard(
                         cardColor: cardColor,
-                        accent: accent,
+
                         muted: muted,
                         latest: latest,
                       ),
@@ -248,7 +222,7 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
 
   Widget _latestVersionCard({
     required Color cardColor,
-    required Color accent,
+
     required Color muted,
     required String latest,
   }) => Material(
@@ -268,17 +242,13 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
         'v$latest',
         style: context.textTheme.bodySmall?.copyWith(color: muted),
       ),
-      side: BorderSide(color: accent, width: 2),
-      activeColor: accent,
+      side: context.projectCheckboxBorder,
+      activeColor: context.accentColor,
       checkColor: context.colorScheme.secondary,
     ),
   );
 
-  Widget _projectRow(
-    SavedProject project, {
-    required Color accent,
-    required Color muted,
-  }) {
+  Widget _projectRow(SavedProject project, {required Color muted}) {
     final id = project.row.id;
     final member = _member(project);
     final alreadyAdded = _hasPackage(member);
@@ -294,8 +264,8 @@ class _ProjectChecklistState extends State<_ProjectChecklist> {
                   style: context.textTheme.bodySmall?.copyWith(color: muted),
                 )
               : null,
-          side: BorderSide(color: accent, width: 2),
-          activeColor: accent,
+          side: context.projectCheckboxBorder,
+          activeColor: context.accentColor,
           checkColor: context.colorScheme.secondary,
           onChanged: _saving || alreadyAdded
               ? null

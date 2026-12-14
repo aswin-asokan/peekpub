@@ -1,5 +1,7 @@
 {
     "@@locale": "es",
+    "noDescription": "Sin descripción",
+    "githubPage": "Página de GitHub",
     "home":"Hogar",
     "@home": {},
     "packagePageTitle": "Información del paquete",

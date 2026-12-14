@@ -245,6 +245,8 @@ void main() {
             await tester.enterText(search, 'unchecked');
             await tester.pumpAndSettle();
             expect(find.text('unchecked_package'), findsOneWidget);
+            expect(find.text(loc.markPackageUpdated), findsNothing);
+            expect(find.text(loc.packageUpdateAvailable), findsNothing);
           }
         },
       );

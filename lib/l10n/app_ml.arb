@@ -1,5 +1,7 @@
 {
     "@@locale": "ml",
+    "noDescription": "വിവരണം ലഭ്യമല്ല",
+    "githubPage": "GitHub പേജ്",
     "home": "ഹോം",
     "@home": {},
     "packagePageTitle": "പാക്കേജ് വിവരങ്ങൾ",

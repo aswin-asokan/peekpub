@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/log_exporter.dart';
 import 'package:trelza_peekpub/features/settings/presentation/widgets/settings_options.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 
 class ExportLogsOption extends StatefulWidget {
   const ExportLogsOption({super.key, required this.exporter});
@@ -31,8 +32,7 @@ class _ExportLogsOptionState extends State<ExportLogsOption> {
       LogExportResult.failed => context.loc.logExportFailed,
     };
     if (message != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      context.showMessage(message);
     }
   }
 

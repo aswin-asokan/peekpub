@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:trelza_peekpub/app/app_router.dart';
+import 'package:trelza_peekpub/core/app_metadata.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/core/themes/dark_theme.dart';
 import 'package:trelza_peekpub/core/themes/light_theme.dart';
@@ -229,7 +230,7 @@ class _PeekPubAppState extends State<PeekPubApp> {
               return cubit.state.mode;
             });
             return MaterialApp.router(
-              title: 'Trelza PeekPub',
+              title: AppMetadata.name,
               locale: Locale(language.code),
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,

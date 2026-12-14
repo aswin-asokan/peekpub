@@ -10,6 +10,12 @@ import 'package:trelza_peekpub/features/settings/presentation/screens/lang_page.
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 
 void main() {
+  const packageLabels = {
+    'en': ('No description available', 'GitHub page'),
+    'es': ('Sin descripción', 'Página de GitHub'),
+    'hi': ('विवरण उपलब्ध नहीं है', 'GitHub पेज'),
+    'ml': ('വിവരണം ലഭ്യമല്ല', 'GitHub പേജ്'),
+  };
   const languageTitles = {
     AppLanguage.english: 'Language',
     AppLanguage.spanish: 'Idioma',
@@ -26,6 +32,8 @@ void main() {
 
       expect(find.text(value), findsOneWidget);
       final context = tester.element(find.byType(LangPage));
+      final loc = AppLocalizations.of(context)!;
+      expect((loc.noDescription, loc.githubPage), packageLabels[key.code]);
       expect(
         MaterialLocalizations.of(context),
         isA<GlobalMaterialLocalizations>(),

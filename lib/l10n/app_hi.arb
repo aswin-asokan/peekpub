@@ -1,5 +1,7 @@
 {
     "@@locale": "hi",
+    "noDescription": "विवरण उपलब्ध नहीं है",
+    "githubPage": "GitHub पेज",
     "home": "होम",
     "@home": {},
     "packagePageTitle": "पैकेज जानकारी",

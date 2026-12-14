@@ -1,3 +1,12 @@
+import 'package:trelza_peekpub/shared/package_release.dart';
+
+bool? favoriteHasUpdate(String savedVersion, String? latestVersion) {
+  final latest = parsePubVersion(latestVersion);
+  final saved = parsePubVersion(savedVersion);
+  if (latest == null || saved == null) return null;
+  return latest > saved;
+}
+
 final class SavedPackage {
   const SavedPackage({
     required this.name,

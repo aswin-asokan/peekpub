@@ -124,6 +124,48 @@ final class ProjectDraft {
     'members': members.map((entry) => entry.toJson()).toList(),
   };
 
+  /// Builds an editable copy, keeping manual entries absent from the import.
+  ({ProjectDraft draft, List<String> replaced}) mergeReimport(
+    ProjectDraft imported,
+  ) {
+    final draft = ProjectDraft.fromJson(imported.toJson());
+    final replaced = <String>[];
+    draft.name = name;
+    for (final previous in members) {
+      final next = draft.members
+          .where((member) => member.name == previous.name)
+          .firstOrNull;
+      if (next == null) {
+        if (previous.name.isNotEmpty) replaced.add(previous.name);
+        continue;
+      }
+      if (next.dartVersion != previous.dartVersion ||
+          next.flutterVersion != previous.flutterVersion ||
+          next.version != previous.version) {
+        replaced.add(previous.name);
+      }
+      for (final dependency in previous.dependencies) {
+        final match = next.dependencies
+            .where(
+              (entry) =>
+                  entry.name == dependency.name && entry.dev == dependency.dev,
+            )
+            .firstOrNull;
+        if (dependency.manual && match == null) {
+          next.dependencies.add(
+            ProjectDependency.fromJson(dependency.toJson()),
+          );
+        } else if (match == null ||
+            match.version != dependency.version ||
+            match.source != dependency.source) {
+          replaced.add('${previous.name} · ${dependency.name}');
+        }
+      }
+    }
+    if (replaced.isEmpty) replaced.add(draft.name);
+    return (draft: draft, replaced: replaced);
+  }
+
   bool get isValid =>
       name.trim().isNotEmpty &&
       members.isNotEmpty &&

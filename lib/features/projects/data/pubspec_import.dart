@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:yaml/yaml.dart';
@@ -172,4 +173,56 @@ DependencySource _source(Object? value, String package) {
     return DependencySource.hosted;
   }
   return DependencySource.pub;
+}
+
+enum PubspecImportStatus { succeeded, cancelled, invalid, unavailable }
+
+typedef PubspecImportResult = ({
+  PubspecImportStatus status,
+  ProjectDraft? draft,
+  String? fileName,
+});
+
+Future<PubspecImportResult> importPubspecs(
+  String title, {
+  required AppLogger? logger,
+  Future<ProjectDraft?> Function(String) pick = pickPubspecs,
+}) async {
+  logger?.record(LogEvent.projectImport, LogOutcome.started);
+  try {
+    final draft = await pick(title);
+    logger?.record(
+      LogEvent.projectImport,
+      draft == null ? LogOutcome.cancelled : LogOutcome.succeeded,
+    );
+    return (
+      status: draft == null
+          ? PubspecImportStatus.cancelled
+          : PubspecImportStatus.succeeded,
+      draft: draft,
+      fileName: null,
+    );
+  } on PubspecImportException catch (e) {
+    logger?.record(
+      LogEvent.projectImport,
+      LogOutcome.failed,
+      failure: LogFailure.invalidInput,
+    );
+    return (
+      status: PubspecImportStatus.invalid,
+      draft: null,
+      fileName: e.fileName,
+    );
+  } catch (_) {
+    logger?.record(
+      LogEvent.projectImport,
+      LogOutcome.failed,
+      failure: LogFailure.unavailable,
+    );
+    return (
+      status: PubspecImportStatus.unavailable,
+      draft: null,
+      fileName: null,
+    );
+  }
 }

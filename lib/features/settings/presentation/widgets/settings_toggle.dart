@@ -20,9 +20,7 @@ class SettingsToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
-    final inactiveAccent = colors.brightness == Brightness.light
-        ? colors.onTertiary
-        : colors.onSecondary;
+    final inactiveAccent = context.mutedTextColor;
     final change = onChanged;
 
     return MergeSemantics(

@@ -7,11 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_controls.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
 import 'package:trelza_peekpub/shared/widgets/metadata_badge.dart';
+import 'package:trelza_peekpub/shared/widgets/outlined_card.dart';
 
 typedef ProjectEditorInput = ({
   ProjectDraft draft,
@@ -83,7 +86,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
     );
     if (!mounted || package == null) return;
     if (member.dependencies.any((entry) => entry.name == package.name)) {
-      _message(context.loc.projectAlreadyAdded);
+      context.showMessage(context.loc.projectAlreadyAdded);
       return;
     }
     setState(() {
@@ -100,7 +103,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
   Future<void> _save() async {
     if (_saving || _closing) return;
     if (!_draft.isValid) {
-      _message(context.loc.projectInvalid);
+      context.showMessage(context.loc.projectInvalid);
       return;
     }
     setState(() => _saving = true);
@@ -113,12 +116,9 @@ class _ProjectEditorState extends State<ProjectEditor> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _message(context.loc.projectStorageFailed);
+      context.showMessage(context.loc.projectStorageFailed);
     }
   }
-
-  void _message(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _back() async {
     if (_saving || _confirming || _closing) return;
@@ -144,7 +144,6 @@ class _ProjectEditorState extends State<ProjectEditor> {
   @override
   Widget build(BuildContext context) {
     final loc = context.loc;
-    final colors = context.colorScheme;
     return PopScope<int>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -155,12 +154,8 @@ class _ProjectEditorState extends State<ProjectEditor> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: colors.secondary,
-          centerTitle: false,
-          titleSpacing: AppStyles.smallGap,
-          toolbarHeight: AppStyles.searchToolbarHeight,
-          scrolledUnderElevation: 0,
+        appBar: projectAppBar(
+          context,
           leading: BackButton(onPressed: _back),
           title: Text(
             widget.input.previous == null ? loc.projectNew : loc.projectEdit,
@@ -175,7 +170,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
               ),
               child: FilledButton(
                 onPressed: _saving ? null : _save,
-                style: _projectActionStyle(context),
+                style: projectActionStyle(context),
                 child: Text(loc.projectSave),
               ),
             ),
@@ -253,10 +248,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
                               FilledButton.tonalIcon(
                                 icon: const Icon(Icons.add),
                                 label: Text(loc.projectAddDependency),
-                                style: _projectActionStyle(
-                                  context,
-                                  tonal: true,
-                                ),
+                                style: projectActionStyle(context, tonal: true),
                                 onPressed: _saving ? null : () => _add(member),
                               ),
                             ],
@@ -285,7 +277,7 @@ class _ProjectEditorState extends State<ProjectEditor> {
                                 ),
                                 IconButton(
                                   tooltip: loc.projectRemoveDependency,
-                                  color: _editorAccent(context),
+                                  color: context.accentColor,
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
                                   style: IconButton.styleFrom(
@@ -404,8 +396,8 @@ class _ProjectEditorState extends State<ProjectEditor> {
               horizontal: VisualDensity.minimumDensity,
               vertical: VisualDensity.minimumDensity,
             ),
-            side: BorderSide(color: _editorAccent(context), width: 2),
-            activeColor: _editorAccent(context),
+            side: context.projectCheckboxBorder,
+            activeColor: context.accentColor,
             checkColor: context.colorScheme.secondary,
             value: value,
             onChanged: _saving
@@ -423,10 +415,8 @@ class _ProjectEditorState extends State<ProjectEditor> {
     ValueChanged<String> change, {
     TextEditingController? controller,
   }) {
-    final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final muted = dark ? colors.onSecondary : colors.onTertiary;
-    final accent = _editorAccent(context);
+    final muted = context.mutedTextColor;
+    final accent = context.accentColor;
     final labelStyle = _fieldLabelStyle(context).copyWith(color: muted);
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppStyles.smallRadius),
@@ -521,44 +511,12 @@ class _EditorCard extends StatelessWidget {
   final double spacing;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: context.colorScheme.secondary,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppStyles.cardRadius),
-      side: BorderSide(color: _editorAccent(context).withValues(alpha: .38)),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(AppStyles.feedbackInset),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: spacing,
-        children: children,
-      ),
-    ),
-  );
-}
-
-Color _editorAccent(BuildContext context) {
-  final colors = context.colorScheme;
-  return colors.brightness == Brightness.dark
-      ? colors.onPrimary
-      : colors.tertiary;
-}
-
-ButtonStyle _projectActionStyle(BuildContext context, {bool tonal = false}) {
-  final colors = context.colorScheme;
-  final dark = colors.brightness == Brightness.dark;
-  return FilledButton.styleFrom(
-    backgroundColor: dark && !tonal
-        ? colors.primary
-        : Color.alphaBlend(
-            (dark ? colors.onPrimary : colors.primary).withValues(
-              alpha: tonal ? .22 : .35,
-            ),
-            colors.secondary,
-          ),
-    foregroundColor: dark ? colors.onSurface : colors.tertiary,
-    shape: const StadiumBorder(),
+  Widget build(BuildContext context) => OutlinedCard(
+    borderColor: context.accentColor.withValues(alpha: .38),
+    alignment: CrossAxisAlignment.stretch,
+    clipBehavior: Clip.none,
+    spacing: spacing,
+    children: children,
   );
 }
 
@@ -571,8 +529,7 @@ Future<bool> confirmProjectAction(
       context: context,
       builder: (dialog) {
         final colors = dialog.colorScheme;
-        final dark = colors.brightness == Brightness.dark;
-        final muted = dark ? colors.onSecondary : colors.onTertiary;
+        final muted = dialog.mutedTextColor;
         final foreground = dialog.textTheme.bodySmall?.color;
         return AlertDialog(
           backgroundColor: colors.secondary,
@@ -598,9 +555,7 @@ Future<bool> confirmProjectAction(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              style: TextButton.styleFrom(
-                foregroundColor: _editorAccent(dialog),
-              ),
+              style: TextButton.styleFrom(foregroundColor: dialog.accentColor),
               child: Text(dialog.loc.projectCancel),
             ),
             TextButton(

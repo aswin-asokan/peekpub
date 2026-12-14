@@ -1,6 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppStyles {
+  static const sheetPadding = EdgeInsets.fromLTRB(20, 4, 20, 20);
+  static const fabClearance = 88.0;
+  static const compactActionIconSize = 18.0;
+  static const moderateSurface = Color(0xffffefc9);
+  static const moderateText = Color(0xff62430d);
+  static const lowSurface = Color(0xfff9dfe1);
+  static const lowText = Color(0xff782b35);
   static const badgeInset = 4.0;
   static const tightGap = 5.0;
   static const smallGap = 8.0;

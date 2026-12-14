@@ -8,7 +8,7 @@ class ErrorCard extends StatelessWidget {
     super.key,
     required this.error,
     required this.onPress,
-    this.label = 'Retry',
+    required this.label,
   });
   final VoidCallback onPress;
   final String error;

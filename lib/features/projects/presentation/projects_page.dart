@@ -9,12 +9,16 @@ import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/data/pubspec_import.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_controls.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_editor.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_member_section.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_overview_card.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
+import 'package:trelza_peekpub/shared/widgets/app_bottom_sheet.dart';
+import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
 import 'package:trelza_peekpub/shared/widgets/metadata_badge.dart';
 import 'package:trelza_peekpub/shared/widgets/search_app_bar.dart';
@@ -51,12 +55,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
   Future<void> _create() async {
     setState(() => _opening = true);
     try {
-      final mode = await showModalBottomSheet<_Creation>(
+      final mode = await showAppBottomSheet<_Creation>(
         context: context,
-        backgroundColor: context.colorScheme.secondary,
-        showDragHandle: true,
-        isScrollControlled: true,
-        useSafeArea: true,
         builder: (_) => const _ProjectCreationSheet(),
       );
       if (!mounted || mode == null) return;
@@ -168,20 +168,25 @@ class _ProjectsPageState extends State<ProjectsPage> {
         if (visible.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-                child: Text(
-                  projects.isEmpty ? loc.projectEmpty : loc.projectNoMatches,
-                  textAlign: TextAlign.center,
-                  style: context.textTheme.bodySmall,
-                ),
+            child: EmptyStateMessage(
+              message: projects.isEmpty
+                  ? loc.projectEmpty
+                  : loc.projectNoMatches,
+              style: context.textTheme.bodySmall,
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                AppStyles.fabClearance,
               ),
             ),
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.only(top: AppStyles.itemGap, bottom: 88),
+            padding: const EdgeInsets.only(
+              top: AppStyles.itemGap,
+              bottom: AppStyles.fabClearance,
+            ),
             sliver: SliverList.builder(
               itemCount: visible.length,
               itemBuilder: (context, index) {
@@ -213,29 +218,18 @@ class _ProjectCreationSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = context.loc;
     final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final accent = dark ? colors.onPrimary : colors.tertiary;
-    final muted = dark ? colors.onSecondary : colors.onTertiary;
-    final foreground = context.textTheme.bodySmall?.color;
+    final accent = context.accentColor;
+    final muted = context.mutedTextColor;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        padding: AppStyles.sheetPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppStyles.rowGap,
           children: [
-            Text(
-              loc.projectCreationTitle,
-              style: context.textTheme.headlineSmall?.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            Text(loc.projectCreationTitle, style: context.projectSheetTitle),
             Material(
-              color: Color.alphaBlend(
-                colors.primary.withValues(alpha: .08),
-                colors.secondary,
-              ),
+              color: context.projectOptionColor,
               borderRadius: BorderRadius.circular(AppStyles.cardRadius),
               clipBehavior: Clip.antiAlias,
               child: Column(
@@ -321,48 +315,16 @@ class _ProjectPageState extends State<ProjectPage> {
       FavoriteCheckOutcome.busy => loc.favoriteCheckBusy,
       FavoriteCheckOutcome.failed => loc.favoriteCheckFailed,
     };
-    if (message != null) _message(context, message);
+    if (message != null) context.showMessage(message);
   });
 
   Future<void> _edit(SavedProject project, {bool reimport = false}) =>
       _run(() async {
-        final draft = reimport ? await _readPubspecs(context) : project.draft;
-        if (!mounted || draft == null) return;
-        final replaced = <String>[];
-        if (reimport) {
-          draft.name = project.draft.name;
-          for (final previous in project.draft.members) {
-            final next = draft.members
-                .where((member) => member.name == previous.name)
-                .firstOrNull;
-            if (next == null) {
-              if (previous.name.isNotEmpty) replaced.add(previous.name);
-              continue;
-            }
-            if (next.dartVersion != previous.dartVersion ||
-                next.flutterVersion != previous.flutterVersion ||
-                next.version != previous.version) {
-              replaced.add(previous.name);
-            }
-            for (final dependency in previous.dependencies) {
-              final imported = next.dependencies
-                  .where(
-                    (entry) =>
-                        entry.name == dependency.name &&
-                        entry.dev == dependency.dev,
-                  )
-                  .firstOrNull;
-              if (dependency.manual && imported == null) {
-                next.dependencies.add(dependency);
-              } else if (imported == null ||
-                  imported.version != dependency.version ||
-                  imported.source != dependency.source) {
-                replaced.add('${previous.name} · ${dependency.name}');
-              }
-            }
-          }
-          if (replaced.isEmpty) replaced.add(draft.name);
-        }
+        final imported = reimport ? await _readPubspecs(context) : null;
+        if (!mounted || (reimport && imported == null)) return;
+        final (draft: draft, replaced: replaced) = imported == null
+            ? (draft: project.draft, replaced: <String>[])
+            : project.draft.mergeReimport(imported);
         await context.pushNamed<int>(
           'editProject',
           pathParameters: {'id': '${project.row.id}'},
@@ -387,7 +349,7 @@ class _ProjectPageState extends State<ProjectPage> {
     try {
       await action();
     } catch (_) {
-      if (mounted) _message(context, context.loc.projectStorageFailed);
+      if (mounted) context.showMessage(context.loc.projectStorageFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -405,12 +367,8 @@ class _ProjectPageState extends State<ProjectPage> {
       final foreground = context.textTheme.bodySmall?.color;
       final memberVersion = project?.draft.members.singleOrNull?.version;
       return Scaffold(
-        appBar: AppBar(
-          backgroundColor: colors.secondary,
-          centerTitle: false,
-          titleSpacing: AppStyles.smallGap,
-          toolbarHeight: AppStyles.searchToolbarHeight,
-          scrolledUnderElevation: 0,
+        appBar: projectAppBar(
+          context,
           title: LayoutBuilder(
             builder: (context, constraints) => Row(
               spacing: AppStyles.smallGap,
@@ -565,37 +523,22 @@ class _ProjectPageState extends State<ProjectPage> {
 enum _ProjectAction { edit, reimport, remove }
 
 Future<ProjectDraft?> _readPubspecs(BuildContext context) async {
-  final logger = context.read<AppLogger?>();
-  logger?.record(LogEvent.projectImport, LogOutcome.started);
-  try {
-    final draft = await pickPubspecs(context.loc.projectPubspec);
-    logger?.record(
-      LogEvent.projectImport,
-      draft == null ? LogOutcome.cancelled : LogOutcome.succeeded,
-    );
-    return draft;
-  } on PubspecImportException catch (error) {
-    logger?.record(
-      LogEvent.projectImport,
-      LogOutcome.failed,
-      failure: LogFailure.invalidInput,
-    );
-    if (context.mounted) {
-      _message(
-        context,
-        '${context.loc.projectImportFailed}\n${error.fileName}',
+  final result = await importPubspecs(
+    context.loc.projectPubspec,
+    logger: context.read<AppLogger?>(),
+  );
+  if (!context.mounted) return null;
+  switch (result.status) {
+    case PubspecImportStatus.succeeded:
+      return result.draft;
+    case PubspecImportStatus.cancelled:
+      return null;
+    case PubspecImportStatus.invalid:
+      context.showMessage(
+        '${context.loc.projectImportFailed}\n${result.fileName}',
       );
-    }
-  } catch (_) {
-    logger?.record(
-      LogEvent.projectImport,
-      LogOutcome.failed,
-      failure: LogFailure.unavailable,
-    );
-    if (context.mounted) _message(context, context.loc.projectImportFailed);
+    case PubspecImportStatus.unavailable:
+      context.showMessage(context.loc.projectImportFailed);
   }
   return null;
 }
-
-void _message(BuildContext context, String text) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -285,6 +286,10 @@ void main() {
       loc.markPackageUpdated,
     );
     expect(markUpdated, findsWidgets);
+    expect(
+      tester.widget<OutlinedButton>(markUpdated.first).onPressed,
+      isNotNull,
+    );
     await tester.ensureVisible(markUpdated.first);
     await tester.tap(markUpdated.first);
     await tester.pumpAndSettle();
@@ -414,6 +419,23 @@ void main() {
     await _finish(tester, repository);
   });
 
+  testWidgets('closing Projects ignores a late picker error', (tester) async {
+    final original = FilePickerPlatform.instance;
+    final pending = Completer<List<PlatformFile>>();
+    final picker = _Picker(pending);
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = original);
+    final repository = await _launch(tester);
+    await tester.tap(find.text('Add Project'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pubspec'));
+    await tester.pumpAndSettle();
+    expect(picker.opened, isTrue);
+    await _finish(tester, repository);
+    pending.completeError(StateError('picker unavailable'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('imported pubspec opens a draft and saves edits explicitly', (
     tester,
   ) async {
@@ -468,6 +490,19 @@ void main() {
     expect(draft.name, 'Renamed project');
     expect(draft.members.single.dependencies.single.version, '1.3.0');
     expect(draft.members.single.dartVersion, '^3.6.0');
+    await tester.tap(
+      find.byWidgetPredicate((widget) => widget is PopupMenuButton),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Re-import pubspecs'));
+    await tester.pumpAndSettle();
+    expect(_editorSave(), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(
+      (await _read(tester, repository)).single.draft.toJson(),
+      draft.toJson(),
+    );
 
     await tester.tap(
       find.byWidgetPredicate((widget) => widget is PopupMenuButton),
@@ -706,6 +741,10 @@ Future<ProjectsRepository> _launch(
 }
 
 class _Picker extends FilePickerPlatform {
+  _Picker([this.pending]);
+  final Completer<List<PlatformFile>>? pending;
+  bool opened = false;
+
   @override
   Future<List<PlatformFile>> pickFiles({
     String? dialogTitle,
@@ -719,7 +758,11 @@ class _Picker extends FilePickerPlatform {
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
-  }) async => [_Manifest()];
+  }) async {
+    opened = true;
+    if (pending != null) return pending!.future;
+    return [_Manifest()];
+  }
 }
 
 final class _Manifest extends PlatformFile {

@@ -4,17 +4,21 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorite_update_checker.dart';
 import 'package:trelza_peekpub/features/favorites/data/favorites_database.dart';
+import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorite_button.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
-import 'package:trelza_peekpub/shared/ui/update_status_colors.dart';
+import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
 import 'package:trelza_peekpub/shared/widgets/metadata_badge.dart';
+import 'package:trelza_peekpub/shared/widgets/outlined_card.dart';
 import 'package:trelza_peekpub/shared/widgets/package_maintenance_badge.dart';
+import 'package:trelza_peekpub/shared/widgets/package_update.dart';
 import 'package:trelza_peekpub/shared/widgets/search_app_bar.dart';
 import 'package:trelza_peekpub/shared/widgets/search_filter_chips.dart';
 import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
@@ -55,8 +59,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
       FavoriteCheckOutcome.busy => loc.favoriteCheckBusy,
       FavoriteCheckOutcome.failed => loc.favoriteCheckFailed,
     };
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    context.showMessage(message);
   }
 
   Future<void> _markUpdated(FavoritesCubit cubit, Favorite favorite) async {
@@ -66,9 +69,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
     if (!mounted) return;
     setState(() => _marking.remove(favorite.id));
     if (!saved) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.loc.markPackageUpdatedFailed)),
-      );
+      context.showMessage(context.loc.markPackageUpdatedFailed);
     }
   }
 
@@ -95,7 +96,10 @@ class _FavoritesPageState extends State<FavoritesPage> {
       ),
       body: AppLayout(
         child: switch ((cubit, packages)) {
-          (null, _) => const _EmptyFavorites(),
+          (null, _) => EmptyStateMessage(
+            message: loc.favoritesEmpty,
+            style: context.textTheme.bodySmall,
+          ),
           (final cubit?, null) when state!.loadFailed => Center(
             child: ErrorCard(
               error: loc.favoriteStorageFailed,
@@ -161,7 +165,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
             if (visible.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: _EmptyFavorites(
+                child: EmptyStateMessage(
+                  style: context.textTheme.bodySmall,
                   message:
                       packages.isEmpty &&
                           query.isEmpty &&
@@ -199,29 +204,15 @@ enum _FavoriteFilter {
   update;
 
   static _FavoriteFilter? forPackage(Favorite favorite) {
-    final latest = parsePubVersion(favorite.latestVersion);
-    final saved = parsePubVersion(favorite.savedVersion);
-    if (latest == null || saved == null) return null;
-    return latest > saved ? update : current;
+    return switch (favoriteHasUpdate(
+      favorite.savedVersion,
+      favorite.latestVersion,
+    )) {
+      true => update,
+      false => current,
+      null => null,
+    };
   }
-}
-
-class _EmptyFavorites extends StatelessWidget {
-  const _EmptyFavorites({this.message});
-
-  final String? message;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(AppStyles.feedbackInset),
-      child: Text(
-        message ?? context.loc.favoritesEmpty,
-        style: context.textTheme.bodySmall,
-        textAlign: TextAlign.center,
-      ),
-    ),
-  );
 }
 
 class _FavoriteCard extends StatelessWidget {
@@ -242,8 +233,7 @@ class _FavoriteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = context.loc;
     final colors = context.colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final muted = dark ? colors.onSecondary : colors.onTertiary;
+
     final latest = favorite.latestVersion;
     final lastChecked = favorite.lastCheckedAt;
     final status = _FavoriteFilter.forPackage(favorite);
@@ -256,114 +246,49 @@ class _FavoriteCard extends StatelessWidget {
       now: DateTime.now(),
     );
     final borderColor = colors.outlineVariant.withValues(alpha: .22);
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppStyles.cardRadius),
-      side: BorderSide(color: borderColor),
-    );
-
     return Padding(
       padding: const EdgeInsets.only(bottom: AppStyles.itemGap),
-      child: Material(
-        color: colors.secondary,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onOpen,
-          child: Padding(
-            padding: AppStyles.cardPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppStyles.smallGap,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        favorite.name,
-                        style: context.textTheme.titleMedium,
-                      ),
-                    ),
-                    FavoriteButton(
-                      name: favorite.name,
-                      favoriteId: favorite.id,
-                      onRemove: onRemove,
-                    ),
-                  ],
+      child: OutlinedCard(
+        borderColor: borderColor,
+        onTap: onOpen,
+        padding: AppStyles.cardPadding,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  favorite.name,
+                  style: context.textTheme.titleMedium,
                 ),
-                Wrap(
-                  spacing: AppStyles.smallGap,
-                  runSpacing: AppStyles.smallGap,
-                  children: [
-                    MetadataBadge(versionLabel),
-                    if (status == _FavoriteFilter.current)
-                      MetadataBadge(
-                        loc.packageUpToDate,
-                        icon: Icons.check,
-                        updateStatus: UpdateStatus.upToDate,
-                      ),
-                    if (status == _FavoriteFilter.update)
-                      MetadataBadge(
-                        loc.packageUpdateAvailable,
-                        icon: Icons.arrow_upward,
-                        updateStatus: UpdateStatus.updateAvailable,
-                      ),
-                    if (warning != null)
-                      PackageMaintenanceBadge(status: warning),
-                  ],
-                ),
-                if (lastChecked != null ||
-                    status == _FavoriteFilter.update) ...[
-                  Divider(color: borderColor),
-                  SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppStyles.smallGap,
-                      runSpacing: AppStyles.smallGap,
-                      children: [
-                        if (lastChecked != null)
-                          Text(
-                            loc.lastChecked(
-                              context.formatShortDate(lastChecked),
-                            ),
-                            style: context.textTheme.bodySmall?.copyWith(
-                              color: muted,
-                            ),
-                          ),
-                        if (status == _FavoriteFilter.update)
-                          OutlinedButton.icon(
-                            onPressed: onMarkUpdated,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor:
-                                  context.textTheme.bodySmall?.color,
-                              side: BorderSide(
-                                color: colors.outlineVariant.withValues(
-                                  alpha: .45,
-                                ),
-                              ),
-                              shape: AppStyles.buttonShape(
-                                AppStyles.buttonRadius,
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppStyles.inputInset,
-                                vertical: AppStyles.smallGap,
-                              ),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            icon: const Icon(Icons.check, size: 18),
-                            label: Text(loc.markPackageUpdated),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
+              ),
+              FavoriteButton(
+                name: favorite.name,
+                favoriteId: favorite.id,
+                onRemove: onRemove,
+              ),
+            ],
           ),
-        ),
+          Wrap(
+            spacing: AppStyles.smallGap,
+            runSpacing: AppStyles.smallGap,
+            children: [
+              MetadataBadge(versionLabel),
+              if (status != null)
+                UpdateStatusBadge(hasUpdate: status == _FavoriteFilter.update),
+              if (warning != null) PackageMaintenanceBadge(status: warning),
+            ],
+          ),
+          if (lastChecked != null || status == _FavoriteFilter.update) ...[
+            Divider(color: borderColor),
+            PackageUpdateFooter(
+              dateLabel: lastChecked == null
+                  ? null
+                  : loc.lastChecked(context.formatShortDate(lastChecked)),
+              showAction: status == _FavoriteFilter.update,
+              onMarkUpdated: onMarkUpdated,
+            ),
+          ],
+        ],
       ),
     );
   }

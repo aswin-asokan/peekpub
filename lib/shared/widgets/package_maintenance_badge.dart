@@ -21,13 +21,13 @@ class PackageMaintenanceBadge extends StatelessWidget {
       ),
       PackageMaintenance.moderate => (
         loc.moderateMaintenance,
-        const Color(0xffffefc9),
-        const Color(0xff62430d),
+        AppStyles.moderateSurface,
+        AppStyles.moderateText,
       ),
       PackageMaintenance.low => (
         loc.lowMaintenance,
-        const Color(0xfff9dfe1),
-        const Color(0xff782b35),
+        AppStyles.lowSurface,
+        AppStyles.lowText,
       ),
       PackageMaintenance.discontinued => (
         loc.discontinued,
