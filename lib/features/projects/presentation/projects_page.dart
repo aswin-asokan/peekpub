@@ -28,6 +28,7 @@ import 'package:trelza_peekpub/shared/widgets/loading.dart';
 import 'package:trelza_peekpub/shared/widgets/metadata_badge.dart';
 import 'package:trelza_peekpub/shared/widgets/outlined_card.dart';
 import 'package:trelza_peekpub/shared/widgets/search_app_bar.dart';
+import 'package:trelza_peekpub/shared/widgets/search_results_header.dart';
 import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
 typedef RefreshProjectMetadata = Future<FavoriteCheckOutcome> Function({
@@ -59,7 +60,13 @@ enum _Creation { pubspec, manual }
 typedef _CreationChoice = ({_Creation source, bool isMonorepo});
 
 class ProjectsPage extends StatefulWidget {
-  const ProjectsPage({super.key, required this.onSelectWhileEditing});
+  const ProjectsPage({
+    super.key,
+    required this.onSelectWhileEditing,
+    this.searching = false,
+  });
+
+  final bool searching;
 
   final ValueChanged<int> onSelectWhileEditing;
 
@@ -80,6 +87,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
       const {
         'editProject',
         'editProjectSearch',
+        'editSearchProject',
+        'editSearchProjectSearch',
       }.contains(GoRouterState.of(context).topRoute?.name);
 
   @override
@@ -121,17 +130,28 @@ class _ProjectsPageState extends State<ProjectsPage> {
     return Scaffold(
       appBar: SearchAppBar(
         context: context,
-        search: ToolbarSearchField.local(
-          hint: loc.projectSearch,
-          controller: _search,
-          onChanged: (_) {
-            if (!_editing) ListSelection.clear(context);
-            if (_scroll.hasClients) _scroll.jumpTo(0);
-            setState(() {});
-          },
+        search: IgnorePointer(
+          ignoring: _editing,
+          child: ExcludeFocus(
+            excluding: _editing,
+            child: !widget.searching
+                ? ToolbarSearchField.launcher(
+                    hint: loc.projectSearch,
+                    onPressed: () => context.goNamed('projectSearch'),
+                  )
+                : ToolbarSearchField.route(
+                    hint: loc.projectSearch,
+                    controller: _search,
+                    onChanged: (_) {
+                      if (!_editing) ListSelection.clear(context);
+                      if (_scroll.hasClients) _scroll.jumpTo(0);
+                      setState(() {});
+                    },
+                  ),
+          ),
         ),
       ),
-      floatingActionButton: _projects == null
+      floatingActionButton: widget.searching || _projects == null
           ? null
           : FloatingActionButton.extended(
               onPressed: _editing ? null : _create,
@@ -189,6 +209,9 @@ class _ProjectsPageState extends State<ProjectsPage> {
   ) {
     final loc = context.loc;
     final query = _search.text.trim().toLowerCase();
+    if (widget.searching && query.characters.length < 2) {
+      return const SizedBox.shrink();
+    }
     final visible = projects.where((project) {
       final draft = project.draft;
       return draft.name.toLowerCase().contains(query) ||
@@ -204,6 +227,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
         controller: _scroll,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
+          if (widget.searching && visible.isNotEmpty)
+            const SliverToBoxAdapter(child: SearchResultsHeader()),
           if (visible.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
@@ -240,10 +265,15 @@ class _ProjectsPageState extends State<ProjectsPage> {
                         releases: releases,
                         onOpen: _editing
                             ? () => widget.onSelectWhileEditing(project.row.id)
-                            : () => context.goNamed(
-                                'project',
-                                pathParameters: {'id': '${project.row.id}'},
-                              ),
+                            : () {
+                                FocusScope.of(context).unfocus();
+                                context.goNamed(
+                                  widget.searching
+                                      ? 'searchProject'
+                                      : 'project',
+                                  pathParameters: {'id': '${project.row.id}'},
+                                );
+                              },
                       ),
                     ),
                   );
@@ -358,7 +388,9 @@ class _ProjectCreationSheetState extends State<_ProjectCreationSheet> {
 }
 
 class ProjectPage extends StatefulWidget {
-  const ProjectPage({super.key, required this.id});
+  const ProjectPage({super.key, required this.id, this.searching = false});
+
+  final bool searching;
 
   final int? id;
 
@@ -408,12 +440,15 @@ class _ProjectPageState extends State<ProjectPage> {
             ? (draft: project.draft, replaced: <String>[])
             : project.draft.mergeReimport(imported);
         final selectedId = await context.pushNamed<int>(
-          'editProject',
+          widget.searching ? 'editSearchProject' : 'editProject',
           pathParameters: {'id': '${project.row.id}'},
           extra: (draft: draft, previous: project, replaced: replaced),
         );
         if (mounted && selectedId != null && selectedId != widget.id) {
-          context.goNamed('project', pathParameters: {'id': '$selectedId'});
+          context.goNamed(
+            widget.searching ? 'searchProject' : 'project',
+            pathParameters: {'id': '$selectedId'},
+          );
         }
       });
 
@@ -425,7 +460,9 @@ class _ProjectPageState extends State<ProjectPage> {
     );
     if (!mounted || !confirmed || widget.id == null) return;
     await _repository.remove(widget.id!);
-    if (mounted) context.goNamed('projects');
+    if (mounted) {
+      context.goNamed(widget.searching ? 'projectSearch' : 'projects');
+    }
   });
 
   Future<void> _run(Future<void> Function() action) async {
@@ -541,7 +578,9 @@ class _ProjectPageState extends State<ProjectPage> {
                                         )
                                       : null,
                                   onPackageSelected: (name) => context.goNamed(
-                                    'projectPackage',
+                                    widget.searching
+                                        ? 'searchProjectPackage'
+                                        : 'projectPackage',
                                     pathParameters: {
                                       'id': '${project.row.id}',
                                       'packageName': name,
@@ -600,24 +639,26 @@ class _ProjectInfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final memberVersion = version;
+    final memberVersion = version ?? '';
+    final hasVersion = memberVersion.isNotEmpty;
     return OutlinedCard(
       padding: AppStyles.cardPadding,
       spacing: AppStyles.rowGap,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: hasVersion
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.center,
           spacing: AppStyles.languageGap,
           children: [
-            ProjectIcon(project.iconPng, size: 48),
+            ProjectIcon(project.iconPng, size: hasVersion ? 64 : 48),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: AppStyles.smallGap,
                 children: [
                   Text(project.name, style: context.textTheme.titleLarge),
-                  if (memberVersion != null && memberVersion.isNotEmpty)
-                    MetadataBadge(memberVersion),
+                  if (hasVersion) MetadataBadge(memberVersion),
                 ],
               ),
             ),

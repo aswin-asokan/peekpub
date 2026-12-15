@@ -62,19 +62,29 @@ class ProjectOverviewCard extends StatelessWidget {
         Row(
           spacing: AppStyles.languageGap,
           children: [
-            ProjectIcon(draft.iconPng),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: AppStyles.languageGap,
                 children: [
-                  Text(draft.name, style: context.textTheme.titleMedium),
-                  Text(
-                    [
-                      if (draft.isMonorepo) loc.projectMonorepo,
-                      source,
-                      type,
-                    ].join(' · '),
-                    style: context.textTheme.bodySmall?.copyWith(color: muted),
+                  ProjectIcon(draft.iconPng, size: 44),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(draft.name, style: context.textTheme.titleMedium),
+                        Text(
+                          [
+                            if (draft.isMonorepo) loc.projectMonorepo,
+                            source,
+                            type,
+                          ].join(' · '),
+                          style: context.textTheme.bodySmall?.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

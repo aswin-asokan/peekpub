@@ -30,6 +30,8 @@ import 'package:trelza_peekpub/shared/widgets/empty_state_message.dart';
 GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
   final rootNavigator = GlobalKey<NavigatorState>();
   final homeNavigator = GlobalKey<NavigatorState>();
+  final favoritesNavigator = GlobalKey<NavigatorState>();
+  final projectsNavigator = GlobalKey<NavigatorState>();
   // Android's exit prompt originates above the branch navigators.
   final listMessengers = List.generate(
     4,
@@ -88,22 +90,49 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
             ],
           ),
           StatefulShellBranch(
+            navigatorKey: favoritesNavigator,
             routes: [
               _listRoute(
                 path: '/favorites',
                 name: 'favorites',
                 listMessenger: listMessengers[1],
                 list: (context) => FavoritesPage(
+                  onSearch: (filter) =>
+                      context.goNamed('favoriteSearch', extra: filter.name),
                   onPackageSelected: (name) => context.goNamed(
                     'favoritePackage',
                     pathParameters: {'packageName': name},
                   ),
                 ),
-                routes: [_packageRoute('favoritePackage')],
+                routes: [
+                  _packageRoute('favoritePackage'),
+                  _listRoute(
+                    parentNavigatorKey: favoritesNavigator,
+                    path: 'search',
+                    name: 'favoriteSearch',
+                    list: (context) => FavoritesPage(
+                      initialFilter:
+                          FavoriteFilter.values
+                              .where(
+                                (filter) =>
+                                    filter.name ==
+                                    GoRouterState.of(context).extra,
+                              )
+                              .firstOrNull ??
+                          FavoriteFilter.all,
+                      onPackageSelected: (name) => context.goNamed(
+                        'favoriteSearchPackage',
+                        pathParameters: {'packageName': name},
+                      ),
+                    ),
+                    routes: [_packageRoute('favoriteSearchPackage')],
+                  ),
+                ],
               ),
             ],
           ),
           StatefulShellBranch(
+            navigatorKey: projectsNavigator,
             routes: [
               _listRoute(
                 path: '/projects',
@@ -114,43 +143,20 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
                       ?.requestClose(openProjectId: id),
                 ),
                 routes: [
+                  _listRoute(
+                    parentNavigatorKey: projectsNavigator,
+                    path: 'search',
+                    name: 'projectSearch',
+                    list: (context) => ProjectsPage(
+                      searching: true,
+                      onSelectWhileEditing: (id) => projectEditor.currentState
+                          ?.requestClose(openProjectId: id),
+                    ),
+                    routes: [_projectRoute(projectEditor, searching: true)],
+                  ),
                   _dependencySearchRoute('new/search', 'newProjectSearch'),
                   _creationRoute('new', 'newProject', editorKey: projectEditor),
-                  GoRoute(
-                    path: ':id',
-                    name: 'project',
-                    builder: (context, state) => ProjectPage(
-                      key: ValueKey(state.pathParameters['id']),
-                      id: int.tryParse(state.pathParameters['id'] ?? ''),
-                    ),
-                    routes: [
-                      _packageRoute('projectPackage'),
-                      _dependencySearchRoute(
-                        'edit/search',
-                        'editProjectSearch',
-                      ),
-                      GoRoute(
-                        path: 'edit',
-                        name: 'editProject',
-                        redirect: (_, state) {
-                          final id = state.pathParameters['id']!;
-                          final input = state.extra;
-                          if (input is ProjectEditorInput &&
-                              input.previous?.row.id.toString() == id) {
-                            return null;
-                          }
-                          return state.namedLocation(
-                            'project',
-                            pathParameters: {'id': id},
-                          );
-                        },
-                        builder: (context, state) => ProjectEditor(
-                          key: projectEditor,
-                          input: state.extra as ProjectEditorInput,
-                        ),
-                      ),
-                    ],
-                  ),
+                  _projectRoute(projectEditor, searching: false),
                 ],
               ),
             ],
@@ -209,12 +215,19 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
       if (match.isEmpty && !match.isError) return;
       final name = match.isError ? null : match.last.route.name;
       final current = switch (name) {
+        'projectSearch' || 'favoriteSearch' => LogRoute.search,
+        'searchProject' => LogRoute.project,
+        'editSearchProjectSearch' ||
         'newProjectSearch' ||
         'editProjectSearch' => LogRoute.projectDependencySearch,
         String route when route.endsWith('EditorSearch') =>
           LogRoute.projectDependencySearch,
         String route when route.endsWith('Editor') => LogRoute.projectEditor,
-        'editProject' || 'newProject' => LogRoute.projectEditor,
+        'editSearchProject' ||
+        'editProject' ||
+        'newProject' => LogRoute.projectEditor,
+        'favoriteSearchPackage' ||
+        'searchProjectPackage' ||
         'searchPackage' ||
         'favoritePackage' ||
         'projectPackage' => LogRoute.package,
@@ -229,6 +242,43 @@ GoRouter createAppRouter({String? initialLocation, AppLogger? logger}) {
     });
   }
   return router;
+}
+
+GoRoute _projectRoute(Key projectEditor, {required bool searching}) {
+  final editRoute = searching ? 'editSearchProject' : 'editProject';
+  return GoRoute(
+    path: ':id',
+    name: searching ? 'searchProject' : 'project',
+    builder: (context, state) => ProjectPage(
+      searching: searching,
+      key: ValueKey(state.pathParameters['id']),
+      id: int.tryParse(state.pathParameters['id'] ?? ''),
+    ),
+    routes: [
+      _packageRoute(searching ? 'searchProjectPackage' : 'projectPackage'),
+      _dependencySearchRoute('edit/search', '${editRoute}Search'),
+      GoRoute(
+        path: 'edit',
+        name: editRoute,
+        redirect: (_, state) {
+          final id = state.pathParameters['id']!;
+          final input = state.extra;
+          if (input is ProjectEditorInput &&
+              input.previous?.row.id.toString() == id) {
+            return null;
+          }
+          return state.namedLocation(
+            searching ? 'searchProject' : 'project',
+            pathParameters: {'id': id},
+          );
+        },
+        builder: (context, state) => ProjectEditor(
+          key: projectEditor,
+          input: state.extra as ProjectEditorInput,
+        ),
+      ),
+    ],
+  );
 }
 
 GoRoute _packageRoute(String name) => GoRoute(
@@ -283,7 +333,7 @@ ShellRoute _listRoute({
       'projects'
           when const {'newProject', 'newProjectSearch'}.contains(route) =>
         'new',
-      'projects' => state.pathParameters['id'],
+      'projects' || 'projectSearch' => state.pathParameters['id'],
       'settings' => route == name ? null : route,
       'home' when route != 'package' && !creatingFromPackage => null,
       _ => state.pathParameters['packageName'],
@@ -309,8 +359,8 @@ ShellRoute _listRoute({
 
   return ShellRoute(
     parentNavigatorKey: parentNavigatorKey,
-    builder: name == 'search' ? null : layout,
-    pageBuilder: name != 'search'
+    builder: parentNavigatorKey != null ? null : layout,
+    pageBuilder: parentNavigatorKey == null
         ? null
         : (context, state, child) => CustomTransitionPage<void>(
             key: state.pageKey,
@@ -335,7 +385,7 @@ ShellRoute _listRoute({
         routes: routes,
         builder: (context, state) => EmptyStateMessage(
           message: switch (name) {
-            'projects' => context.loc.selectProject,
+            'projects' || 'projectSearch' => context.loc.selectProject,
             'settings' => context.loc.selectSetting,
             _ => context.loc.selectPackage,
           },

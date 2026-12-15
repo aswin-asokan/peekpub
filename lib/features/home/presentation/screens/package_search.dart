@@ -4,12 +4,11 @@ import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/home/presentation/bloc/package_list_bloc.dart';
 import 'package:trelza_peekpub/features/home/presentation/widgets/package_list_body.dart';
-import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
-import 'package:trelza_peekpub/shared/ui/search_toolbar_style.dart';
 import 'package:trelza_peekpub/shared/ui/list_detail_layout.dart';
 import 'package:trelza_peekpub/shared/widgets/search_app_bar.dart';
+import 'package:trelza_peekpub/shared/widgets/search_results_header.dart';
 import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
 class PackageSearch extends StatefulWidget {
@@ -68,24 +67,7 @@ class _PackageSearchState extends State<PackageSearch> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (state.packages.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppStyles.itemGap,
-                          AppStyles.sectionGap,
-                          AppStyles.itemGap,
-                          AppStyles.smallGap,
-                        ),
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            context.loc.searchResults,
-                            style: context.textTheme.labelMedium?.copyWith(
-                              color: SearchToolbarStyle.foreground(context),
-                            ),
-                          ),
-                        ),
-                      ),
+                    if (state.packages.isNotEmpty) const SearchResultsHeader(),
                     Expanded(
                       child: PackageListBody(
                         state: state,

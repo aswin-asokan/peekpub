@@ -123,13 +123,9 @@ void main() {
           }
 
           final appBar = find.byType(AppBar);
-          final searchField = find.descendant(
-            of: appBar,
-            matching: find.byType(TextField),
-          );
-          final searchInput = tester.widget<TextField>(searchField);
-          expect(searchInput.decoration?.hintText, loc.favoriteSearch);
-          expect(searchInput.textAlign, TextAlign.center);
+          final launcher = find.text(loc.favoriteSearch);
+          expect(tester.widget<Text>(launcher).textAlign, TextAlign.center);
+          expect(find.byType(TextField), findsNothing);
           expect(
             find.descendant(of: appBar, matching: find.byType(ChoiceChip)),
             findsNWidgets(3),
@@ -263,6 +259,10 @@ void main() {
             expect(find.text('unchecked_package'), findsNothing);
             expect(savedVersion, findsNothing);
 
+            await tester.tap(launcher);
+            await tester.pumpAndSettle();
+            expect(tester.widget<TextField>(search).autofocus, isTrue);
+            expect(find.text('current_package'), findsNothing);
             await tester.enterText(search, ' EXAMPLE ');
             await tester.pumpAndSettle();
             expect(find.text(loc.favoriteNoMatches), findsOneWidget);
@@ -276,6 +276,7 @@ void main() {
 
             await tester.tap(find.byTooltip(loc.clearSearch));
             await tester.pumpAndSettle();
+            expect(savedVersion, findsNothing);
             await tester.ensureVisible(all);
             await tester.pumpAndSettle();
             await tester.tap(all);
@@ -283,6 +284,10 @@ void main() {
             await tester.enterText(search, 'unchecked');
             await tester.pumpAndSettle();
             expect(find.text('unchecked_package'), findsOneWidget);
+            await tester.binding.handlePopRoute();
+            await tester.pumpAndSettle();
+            expect(launcher, findsOneWidget);
+            expect(find.text('current_package'), findsOneWidget);
             expect(find.text(loc.markPackageUpdated), findsNothing);
             expect(find.text(loc.packageUpdateAvailable), findsNothing);
           }

@@ -9,34 +9,26 @@ class ToolbarSearchField extends StatelessWidget {
   const ToolbarSearchField.launcher({
     super.key,
     required VoidCallback this._onPressed,
+    this.hint,
   }) : _controller = null,
-       _onChanged = null,
-       _localHint = null;
+       _onChanged = null;
 
   const ToolbarSearchField.route({
     super.key,
     required TextEditingController this._controller,
     required ValueChanged<String> this._onChanged,
-  }) : _onPressed = null,
-       _localHint = null;
+    this.hint,
+  }) : _onPressed = null;
 
-  const ToolbarSearchField.local({
-    super.key,
-    required TextEditingController this._controller,
-    required ValueChanged<String> this._onChanged,
-    required String hint,
-  }) : _onPressed = null,
-       _localHint = hint;
-
+  final String? hint;
   final VoidCallback? _onPressed;
   final TextEditingController? _controller;
   final ValueChanged<String>? _onChanged;
-  final String? _localHint;
 
   @override
   Widget build(BuildContext context) {
     final control = _buildControl(context);
-    if (_controller == null || _localHint != null) return _layout(control, 0);
+    if (_controller == null) return _layout(control, 0);
 
     final animation = ModalRoute.of(context)?.animation;
     if (animation == null || MediaQuery.disableAnimationsOf(context)) {
@@ -62,8 +54,7 @@ class ToolbarSearchField extends StatelessWidget {
     final foreground = SearchToolbarStyle.foreground(context);
     final background = SearchToolbarStyle.background(context);
     final textStyle = context.textTheme.titleSmall?.copyWith(color: foreground);
-    final local = _localHint != null;
-    final hint = _localHint ?? context.loc.search;
+    final hint = this.hint ?? context.loc.search;
 
     if (controller == null) {
       return TextButton(
@@ -106,17 +97,13 @@ class ToolbarSearchField extends StatelessWidget {
         label: hint,
         child: TextField(
           controller: controller,
-          autofocus: !local,
+          autofocus: true,
           textInputAction: TextInputAction.search,
-          textAlign: local ? TextAlign.center : TextAlign.start,
           onChanged: _onChanged,
           style: textStyle,
           decoration: InputDecoration(
             filled: true,
             fillColor: background,
-            hintText: _localHint,
-            hintStyle: textStyle,
-            hintMaxLines: 1,
             constraints: const BoxConstraints.tightFor(
               height: SearchToolbarStyle.height,
             ),
@@ -128,21 +115,13 @@ class ToolbarSearchField extends StatelessWidget {
               minWidth: kMinInteractiveDimension,
               minHeight: SearchToolbarStyle.height,
             ),
-            prefixIcon: local
-                ? Center(
-                    widthFactor: 1,
-                    child: Icon(Symbols.search_rounded, color: foreground),
-                  )
-                : IconButton(
-                    tooltip: MaterialLocalizations.of(context)
-                        .backButtonTooltip,
-                    onPressed: () => Navigator.pop(context),
-                    icon: Icon(Symbols.arrow_back_rounded, color: foreground),
-                  ),
+            prefixIcon: IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              onPressed: () => Navigator.pop(context),
+              icon: Icon(Symbols.arrow_back_rounded, color: foreground),
+            ),
             suffixIcon: value.text.isEmpty
-                ? (local
-                      ? const SizedBox(width: kMinInteractiveDimension)
-                      : null)
+                ? null
                 : IconButton(
                     tooltip: context.loc.clearSearch,
                     onPressed: () {

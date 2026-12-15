@@ -29,12 +29,14 @@ import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/data/pubspec_import.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_editor.dart';
+import 'package:trelza_peekpub/features/projects/presentation/project_icon.dart';
 import 'package:trelza_peekpub/features/projects/presentation/project_overview_card.dart';
 import 'package:trelza_peekpub/features/projects/presentation/projects_page.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
 import 'package:trelza_peekpub/shared/ui/app_styles.dart';
 import 'package:trelza_peekpub/shared/ui/update_status_colors.dart';
+import 'package:trelza_peekpub/shared/widgets/metadata_badge.dart';
 
 import '../favorites/fake_log_store.dart';
 import '../platform_variants.dart';
@@ -105,6 +107,10 @@ void main() {
         expect(dartPosition.dx, greaterThan(flutterPosition.dx));
       }
       expect(find.text('1.0.0+1'), findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.byType(ProjectIcon)).dy,
+        tester.getBottomLeft(find.widgetWithText(MetadataBadge, '1.0.0+1')).dy,
+      );
       expect(find.text('${loc.projectLatest}: 3.14.2'), findsOneWidget);
       final current = find.text(loc.packageUpToDate);
       expect(current, findsNWidgets(2));
@@ -174,6 +180,10 @@ void main() {
         final loc = lookupAppLocalizations(const Locale('en'));
         expect(find.text(loc.projectWarnings(1)), findsOneWidget);
         expect(find.text('pubspec.yaml · Flutter'), findsOneWidget);
+        expect(
+          tester.getBottomLeft(find.byType(ProjectIcon)).dy,
+          tester.getBottomLeft(find.text('pubspec.yaml · Flutter')).dy,
+        );
         expect(find.text('SDK >=3.0.0'), findsOneWidget);
         expect(find.text(loc.projectPackageCount(1)), findsOneWidget);
         final currentStatus = find.text(loc.projectAllUpToDate);
@@ -188,16 +198,21 @@ void main() {
         expect(find.byType(ChoiceChip), findsNothing);
 
         final search = find.byType(TextField);
-        final searchInput = tester.widget<TextField>(
-          find.descendant(of: find.byType(AppBar), matching: search),
-        );
-        expect(searchInput.decoration?.hintText, loc.projectSearch);
-        expect(searchInput.textAlign, TextAlign.center);
+        final launcher = find.text(loc.projectSearch);
+        expect(tester.widget<Text>(launcher).textAlign, TextAlign.center);
+        expect(search, findsNothing);
         expect(
           tester.getTopLeft(find.byType(ProjectOverviewCard)).dy -
               tester.getBottomLeft(find.byType(AppBar)).dy,
           AppStyles.itemGap,
         );
+        await tester.tap(launcher);
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(search).autofocus, isTrue);
+        expect(find.text(loc.projectAdd), findsNothing);
+        await tester.enterText(search, 't');
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectOverviewCard), findsNothing);
         await tester.enterText(search, 'unknown');
         await tester.pumpAndSettle();
         final noMatches = find.text(loc.projectNoMatches);
@@ -209,7 +224,17 @@ void main() {
         await tester.enterText(search, ' TRELZA ');
         await tester.pumpAndSettle();
         expect(find.text('PeekPub'), findsOneWidget);
+        expect(find.text(loc.searchResults), findsOneWidget);
+        await tester.tap(find.text('PeekPub'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectPage), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(search).controller!.text, ' TRELZA ');
         await tester.tap(find.byTooltip(loc.clearSearch));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectOverviewCard), findsNothing);
+        await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text(loc.projectAdd));

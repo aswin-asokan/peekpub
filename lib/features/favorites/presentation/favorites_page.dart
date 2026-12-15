@@ -21,10 +21,20 @@ import 'package:trelza_peekpub/shared/widgets/package_maintenance_badge.dart';
 import 'package:trelza_peekpub/shared/widgets/package_update.dart';
 import 'package:trelza_peekpub/shared/widgets/search_app_bar.dart';
 import 'package:trelza_peekpub/shared/widgets/search_filter_chips.dart';
+import 'package:trelza_peekpub/shared/widgets/search_results_header.dart';
 import 'package:trelza_peekpub/shared/widgets/toolbar_search_field.dart';
 
 class FavoritesPage extends StatefulWidget {
-  const FavoritesPage({super.key, required this.onPackageSelected});
+  const FavoritesPage({
+    super.key,
+    required this.onPackageSelected,
+    this.onSearch,
+    this.initialFilter = FavoriteFilter.all,
+  });
+
+  final ValueChanged<FavoriteFilter>? onSearch;
+  final FavoriteFilter initialFilter;
+  bool get searching => onSearch == null;
 
   final ValueChanged<String> onPackageSelected;
 
@@ -36,7 +46,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
   final _marking = <int>{};
-  _FavoriteFilter _filter = _FavoriteFilter.all;
+  late FavoriteFilter _filter = widget.initialFilter;
 
   @override
   void dispose() {
@@ -98,39 +108,46 @@ class _FavoritesPageState extends State<FavoritesPage> {
     return Scaffold(
       appBar: SearchAppBar(
         context: context,
-        search: ToolbarSearchField.local(
-          hint: loc.favoriteSearch,
-          controller: _search,
-          onChanged: (_) {
-            _resetList();
-            setState(() {});
-          },
-        ),
+        search: !widget.searching
+            ? ToolbarSearchField.launcher(
+                hint: loc.favoriteSearch,
+                onPressed: () => widget.onSearch!(_filter),
+              )
+            : ToolbarSearchField.route(
+                hint: loc.favoriteSearch,
+                controller: _search,
+                onChanged: (_) {
+                  _resetList();
+                  setState(() {});
+                },
+              ),
         filters: packages == null
             ? null
             : _filterChips(context, packages.length),
       ),
-      body: AppLayout(
-        child: switch ((cubit, packages)) {
-          (null, _) => EmptyStateMessage(
-            message: loc.favoritesEmpty,
-            style: context.textTheme.bodySmall,
-          ),
-          (final cubit?, null) when state!.loadFailed => Center(
-            child: ErrorCard(
-              error: loc.favoriteStorageFailed,
-              onPress: cubit.reload,
-              label: loc.retry,
+      body: widget.searching && _search.text.trim().characters.length < 2
+          ? const SizedBox.shrink()
+          : AppLayout(
+              child: switch ((cubit, packages)) {
+                (null, _) => EmptyStateMessage(
+                  message: loc.favoritesEmpty,
+                  style: context.textTheme.bodySmall,
+                ),
+                (final cubit?, null) when state!.loadFailed => Center(
+                  child: ErrorCard(
+                    error: loc.favoriteStorageFailed,
+                    onPress: cubit.reload,
+                    label: loc.retry,
+                  ),
+                ),
+                (_, null) => const Loading(),
+                (final cubit?, final packages?) => _buildList(
+                  context,
+                  cubit,
+                  packages,
+                ),
+              },
             ),
-          ),
-          (_, null) => const Loading(),
-          (final cubit?, final packages?) => _buildList(
-            context,
-            cubit,
-            packages,
-          ),
-        },
-      ),
     );
   }
 
@@ -138,9 +155,9 @@ class _FavoritesPageState extends State<FavoritesPage> {
     final loc = context.loc;
     return SearchFilterChips(
       labels: {
-        _FavoriteFilter.all: loc.favoriteFilterAll(count),
-        _FavoriteFilter.current: loc.packageUpToDate,
-        _FavoriteFilter.update: loc.updatesAvailable,
+        FavoriteFilter.all: loc.favoriteFilterAll(count),
+        FavoriteFilter.current: loc.packageUpToDate,
+        FavoriteFilter.update: loc.updatesAvailable,
       },
       selected: _filter,
       onSelected: (filter) {
@@ -159,8 +176,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
     final query = _search.text.trim().toLowerCase();
     final visible = packages.where((favorite) {
       return favorite.name.toLowerCase().contains(query) &&
-          (_filter == _FavoriteFilter.all ||
-              _filter == _FavoriteFilter.forPackage(favorite));
+          (_filter == FavoriteFilter.all ||
+              _filter == FavoriteFilter.forPackage(favorite));
     }).toList();
 
     return AppPullToRefresh(
@@ -170,6 +187,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
+          if (widget.searching && visible.isNotEmpty)
+            const SliverToBoxAdapter(child: SearchResultsHeader()),
           if (visible.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
@@ -178,7 +197,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 message:
                     packages.isEmpty &&
                         query.isEmpty &&
-                        _filter == _FavoriteFilter.all
+                        _filter == FavoriteFilter.all
                     ? loc.favoritesEmpty
                     : loc.favoriteNoMatches,
               ),
@@ -193,7 +212,10 @@ class _FavoritesPageState extends State<FavoritesPage> {
                   key: ValueKey(favorite.id),
                   child: _FavoriteCard(
                     favorite: favorite,
-                    onOpen: () => widget.onPackageSelected(favorite.name),
+                    onOpen: () {
+                      FocusScope.of(context).unfocus();
+                      widget.onPackageSelected(favorite.name);
+                    },
                     onRemove: cubit.remove,
                     onMarkUpdated: _marking.contains(favorite.id)
                         ? null
@@ -208,12 +230,12 @@ class _FavoritesPageState extends State<FavoritesPage> {
   }
 }
 
-enum _FavoriteFilter {
+enum FavoriteFilter {
   all,
   current,
   update;
 
-  static _FavoriteFilter? forPackage(Favorite favorite) {
+  static FavoriteFilter? forPackage(Favorite favorite) {
     return switch (favoriteHasUpdate(
       favorite.savedVersion,
       favorite.latestVersion,
@@ -244,8 +266,8 @@ class _FavoriteCard extends StatelessWidget {
 
     final latest = favorite.latestVersion;
     final lastChecked = favorite.lastCheckedAt;
-    final status = _FavoriteFilter.forPackage(favorite);
-    final versionLabel = status == _FavoriteFilter.update && latest != null
+    final status = FavoriteFilter.forPackage(favorite);
+    final versionLabel = status == FavoriteFilter.update && latest != null
         ? 'v${favorite.savedVersion} \u2192 v$latest'
         : 'v${favorite.savedVersion}';
     final warning = packageMaintenanceWarning(
@@ -281,17 +303,17 @@ class _FavoriteCard extends StatelessWidget {
             children: [
               MetadataBadge(versionLabel),
               if (status != null)
-                UpdateStatusBadge(hasUpdate: status == _FavoriteFilter.update),
+                UpdateStatusBadge(hasUpdate: status == FavoriteFilter.update),
               if (warning != null) PackageMaintenanceBadge(status: warning),
             ],
           ),
-          if (lastChecked != null || status == _FavoriteFilter.update) ...[
+          if (lastChecked != null || status == FavoriteFilter.update) ...[
             const Divider(),
             PackageUpdateFooter(
               dateLabel: lastChecked == null
                   ? null
                   : loc.lastChecked(context.formatShortDate(lastChecked)),
-              showAction: status == _FavoriteFilter.update,
+              showAction: status == FavoriteFilter.update,
               onMarkUpdated: onMarkUpdated,
             ),
           ],
