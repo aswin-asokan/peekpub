@@ -67,7 +67,8 @@ class _PackageSearchState extends State<PackageSearch> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (state.packages.isNotEmpty) const SearchResultsHeader(),
+                    if (state.packages.isNotEmpty && !state.isFallback)
+                      const SearchResultsHeader(),
                     Expanded(
                       child: PackageListBody(
                         state: state,

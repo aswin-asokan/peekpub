@@ -35,6 +35,8 @@ dependencies:
   flutter_bloc: ^9.1.2
   go_router: ^18.1.5
   http: ^1.6.0
+  http_parser: ^4.1.2
+  clock: ^1.1.3
   flutter_svg: ^2.5.1
   url_launcher: ^6.3.3
   flutter_localizations:

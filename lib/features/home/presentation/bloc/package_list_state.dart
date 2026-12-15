@@ -7,6 +7,7 @@ final class PackageListState {
     this.packages = const [],
     this.continuation,
     this.isLoading = false,
+    this.isFallback = false,
     this.error,
   });
 
@@ -15,6 +16,7 @@ final class PackageListState {
   final List<PackageInfo> packages;
   final Uri? continuation;
   final bool isLoading;
+  final bool isFallback;
   final String? error;
 
   bool get hasMore => continuation != null;

@@ -768,7 +768,10 @@ class _PendingDetails implements PackageDetailsRepository {
   final pending = <Completer<PackageDetails?>>[];
 
   @override
-  Future<PackageDetails?> fetchPackageInfo(String packageName) {
+  Future<PackageDetails?> fetchPackageInfo(
+    String packageName, {
+    bool refresh = false,
+  }) {
     names.add(packageName);
     final result = Completer<PackageDetails?>();
     pending.add(result);

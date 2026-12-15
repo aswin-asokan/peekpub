@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
+import 'package:trelza_peekpub/core/network/request_backoff.dart';
 import 'package:trelza_peekpub/features/package_page/data/info_model.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
@@ -23,17 +25,42 @@ typedef PackageReleaseMetadata = ({
 });
 
 class PubDevService implements PackageDetailsRepository {
-  const PubDevService(this._client, {this._logger});
+  PubDevService(this._client, {this._logger});
 
   final http.Client _client;
   final AppLogger? _logger;
+  final _backoff = RequestBackoff();
+  final _cache = <String, ({PackageDetails details, DateTime expires})>{};
+  final _pending = <String, Future<PackageDetails?>>{};
 
   @override
-  Future<PackageDetails?> fetchPackageInfo(String packageName) async {
+  Future<PackageDetails?> fetchPackageInfo(
+    String packageName, {
+    bool refresh = false,
+  }) {
+    final cached = _cache[packageName];
+    if (!refresh && cached != null && cached.expires.isAfter(clock.now())) {
+      _cache.remove(packageName);
+      _cache[packageName] = cached;
+      return Future.value(cached.details);
+    }
+    if (_backoff.active) return Future.value(null);
+    return _pending.putIfAbsent(
+      packageName,
+      () => _loadDetails(packageName).whenComplete(() {
+        _pending.remove(packageName);
+      }),
+    );
+  }
+
+  Future<PackageDetails?> _loadDetails(String packageName) async {
     _logger?.record(LogEvent.packageDetails, LogOutcome.started);
     try {
       final response = await _getPackage(packageName);
       if (response.statusCode != 200) {
+        if (response.statusCode == 429) {
+          _backoff.limited(response.headers['retry-after']);
+        }
         _logger?.record(
           LogEvent.packageDetails,
           LogOutcome.failed,
@@ -42,26 +69,28 @@ class PubDevService implements PackageDetailsRepository {
         );
         return null;
       }
-
+      _backoff.succeeded();
+      final now = clock.now().toUtc();
       final details = parsePackageDetails(
         packageName,
         jsonDecode(response.body) as Map<String, dynamic>,
-        checkedAt: DateTime.now().toUtc(),
+        checkedAt: now,
       );
+      _cache.remove(packageName);
+      _cache[packageName] = (
+        details: details,
+        expires: now.add(const Duration(minutes: 5)),
+      );
+      if (_cache.length > 100) _cache.remove(_cache.keys.first);
       _logger?.record(LogEvent.packageDetails, LogOutcome.succeeded);
       return details;
-    } on http.ClientException {
+    } catch (error) {
       _logger?.record(
         LogEvent.packageDetails,
         LogOutcome.failed,
-        failure: LogFailure.network,
-      );
-      return null;
-    } catch (_) {
-      _logger?.record(
-        LogEvent.packageDetails,
-        LogOutcome.failed,
-        failure: LogFailure.response,
+        failure: error is http.ClientException || error is TimeoutException
+            ? LogFailure.network
+            : LogFailure.response,
       );
       return null;
     }
@@ -71,10 +100,7 @@ class PubDevService implements PackageDetailsRepository {
     String packageName,
   ) async {
     try {
-      final response = await _getPackage(
-        packageName,
-        timeout: const Duration(seconds: 7),
-      );
+      final response = await _getPackage(packageName);
       if (response.statusCode == 404) {
         return _releaseMetadata(PackageReleaseStatus.missing);
       }
@@ -118,7 +144,7 @@ class PubDevService implements PackageDetailsRepository {
     discontinued: discontinued,
   );
 
-  Future<http.Response> _getPackage(String packageName, {Duration? timeout}) {
+  Future<http.Response> _getPackage(String packageName) {
     final url = Uri(
       scheme: 'https',
       host: 'pub.dev',
@@ -126,13 +152,13 @@ class PubDevService implements PackageDetailsRepository {
     );
 
     Future<http.Response> send() async {
-      if (timeout == null) return _client.get(url);
+      const timeout = Duration(seconds: 7);
       final abort = Completer<void>();
       final request = http.AbortableRequest(
         'GET',
         url,
         abortTrigger: abort.future,
-      );
+      )..followRedirects = false;
       final response = _client.send(request).then(http.Response.fromStream);
       return response.timeout(
         timeout,

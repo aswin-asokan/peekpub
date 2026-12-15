@@ -1554,12 +1554,13 @@ class _Packages implements PackageRepository {
 
 class _Details implements PackageDetailsRepository {
   @override
-  Future<PackageDetails?> fetchPackageInfo(String packageName) async =>
-      PackageDetails(
-        pubDevLink: 'https://pub.dev/packages/sample_package',
-        documentationLink:
-            'https://pub.dev/documentation/sample_package/latest/',
-        version: '2.0.0',
-        platforms: [],
-      );
+  Future<PackageDetails?> fetchPackageInfo(
+    String packageName, {
+    bool refresh = false,
+  }) async => PackageDetails(
+    pubDevLink: 'https://pub.dev/packages/sample_package',
+    documentationLink: 'https://pub.dev/documentation/sample_package/latest/',
+    version: '2.0.0',
+    platforms: [],
+  );
 }

@@ -9,7 +9,7 @@ class LinkButton extends StatelessWidget {
   });
   final bool primary;
   final String title;
-  final VoidCallback onPress;
+  final VoidCallback? onPress;
   @override
   Widget build(BuildContext context) {
     final label = Text(title, textAlign: TextAlign.center);

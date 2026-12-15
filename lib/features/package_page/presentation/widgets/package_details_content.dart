@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details.dart';
+import 'package:trelza_peekpub/features/package_page/domain/package_score.dart';
+import 'package:trelza_peekpub/features/package_page/presentation/widgets/package_stats.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/platforms.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/title_block.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/version_info.dart';
@@ -15,12 +17,14 @@ class PackageDetailsContent extends StatelessWidget {
     required this.packageVersion,
     required this.packageDescription,
     required this.details,
+    this.score,
   });
 
   final String packageName;
   final String packageVersion;
   final String packageDescription;
   final PackageDetails details;
+  final Future<PackageScore?>? score;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +43,7 @@ class PackageDetailsContent extends StatelessWidget {
     ];
 
     return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(vertical: AppStyles.itemGap),
       child: Column(
         spacing: AppStyles.sectionGap,
@@ -49,7 +53,8 @@ class PackageDetailsContent extends StatelessWidget {
             version: packageVersion,
             pubdevLink: details.pubDevLink,
             documentationLink: details.documentationLink,
-            githubLink: details.githubLink,
+            repositoryLink: details.repositoryLink,
+            homepageLink: details.homepageLink,
             maintenance: classifyPackageMaintenance(
               publishedAt: release,
               isDiscontinued:
@@ -58,6 +63,7 @@ class PackageDetailsContent extends StatelessWidget {
               now: now,
             ),
           ),
+          if (score != null) PackageStats(score: score!),
           CustomContainer(
             children: [
               VersionDate(

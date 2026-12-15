@@ -89,7 +89,11 @@ void main() {
       final client = MockClient((request) async {
         if (request.url.path == '/api/search') {
           return request.url.queryParameters.containsKey('q')
-              ? http.Response('private-response-body', 429)
+              ? http.Response(
+                  'private-response-body',
+                  429,
+                  headers: {'retry-after': '60'},
+                )
               : http.Response('{"packages":[]}', 200);
         }
         if (request.url.path == '/api/packages') {
@@ -119,7 +123,9 @@ void main() {
       );
       expect(
         logs,
-        matches(r'INFO  Network success \[3\]: GET /api/search \(200\) \d+ms'),
+        matches(
+          r'INFO  Network success \[3\]: GET /api/packages \(200\) \d+ms',
+        ),
       );
       for (final value in [
         'alice@example.test',

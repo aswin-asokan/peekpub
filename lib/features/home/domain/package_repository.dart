@@ -29,11 +29,15 @@ sealed class PackageListResult {
 }
 
 final class PackageListPage extends PackageListResult {
-  PackageListPage({required Iterable<PackageInfo> packages, this.continuation})
-    : packages = List.unmodifiable(packages);
+  PackageListPage({
+    required Iterable<PackageInfo> packages,
+    this.continuation,
+    this.isFallback = false,
+  }) : packages = List.unmodifiable(packages);
 
   final List<PackageInfo> packages;
   final Uri? continuation;
+  final bool isFallback;
 }
 
 final class PackageListFailure extends PackageListResult {

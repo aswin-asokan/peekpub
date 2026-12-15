@@ -20,7 +20,9 @@ import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.d
 import 'package:trelza_peekpub/features/home/data/package_service.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/package_page/data/info_service.dart';
+import 'package:trelza_peekpub/features/package_page/data/package_score_service.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
+import 'package:trelza_peekpub/features/package_page/domain/package_score.dart';
 import 'package:trelza_peekpub/features/projects/data/project_checker.dart';
 import 'package:trelza_peekpub/features/projects/data/project_sdk_service.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
@@ -209,7 +211,15 @@ class _PeekPubAppState extends State<PeekPubApp> {
             value: _notifications,
           ),
         RepositoryProvider<PackageRepository>(
-          create: (_) => PackageService(_client, logger: widget.logger),
+          create: (_) => PackageService(
+            _client,
+            logger: widget.logger,
+            preferences: widget.preferences,
+          ),
+        ),
+        RepositoryProvider<FetchPackageScore>(
+          create: (_) =>
+              PackageScoreService(_client, logger: widget.logger).fetch,
         ),
         RepositoryProvider<PackageDetailsRepository>.value(
           value: _packageDetails,

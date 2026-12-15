@@ -10,10 +10,68 @@ import 'package:trelza_peekpub/features/home/domain/package_category.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
 import 'package:trelza_peekpub/features/home/domain/package_repository.dart';
 import 'package:trelza_peekpub/features/home/presentation/screens/home.dart';
+import 'package:trelza_peekpub/features/home/presentation/screens/package_search.dart';
 import 'package:trelza_peekpub/l10n/app_localizations.dart';
 import 'package:trelza_peekpub/shared/widgets/custom_container.dart';
 
 void main() {
+  for (final search in [false, true]) {
+    testWidgets(
+      'pagination stays in the ${search ? "search" : "Home"} footer',
+      (tester) async {
+        final repository = _Packages()..hasMore = true;
+        await tester.pumpWidget(_app(repository, search: search));
+        if (search) {
+          await tester.enterText(find.byType(TextField), 'query');
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+        await tester.pumpAndSettle();
+        final list = find.byType(ListView);
+        final controller = tester.widget<ListView>(list).controller!;
+        final more = find.text('Load more');
+        await tester.scrollUntilVisible(
+          more,
+          400,
+          scrollable: find.descendant(
+            of: list,
+            matching: find.byType(Scrollable),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final offset = controller.offset;
+        final position = tester.getCenter(more);
+        final spinner = find.byType(M3ELoadingIndicator);
+        repository.pending = Completer<PackageListResult>();
+        await tester.tap(more);
+        await tester.pump();
+        expect(more, findsNothing);
+        expect(spinner, findsOneWidget);
+        expect(tester.getCenter(spinner), position);
+        expect(controller.offset, offset);
+
+        repository.pending!.complete(const PackageListFailure('offline'));
+        await tester.pumpAndSettle();
+        expect(spinner, findsNothing);
+        final retry = find.text('Retry');
+        await tester.ensureVisible(retry);
+        await tester.pumpAndSettle();
+        repository.pending = Completer<PackageListResult>();
+        await tester.tap(retry);
+        await tester.pump();
+        expect(find.descendant(of: list, matching: spinner), findsOneWidget);
+        repository.pending!.complete(
+          PackageListPage(packages: const [PackageInfo(name: 'next_result')]),
+        );
+        await tester.pumpAndSettle();
+        expect(spinner, findsNothing);
+        expect(controller.offset, offset);
+        await tester.ensureVisible(find.text('next_result'));
+        expect(find.text('next_result'), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets('chips reset scroll and ignore active selection', (tester) async {
     final repository = _Packages();
     await tester.pumpWidget(_app(repository));
@@ -176,6 +234,7 @@ ChoiceChip _chip(WidgetTester tester, PackageCategory category) =>
 
 Widget _app(
   _Packages repository, {
+  bool search = false,
   String locale = 'en',
   Brightness brightness = Brightness.light,
   double scale = 1,
@@ -191,13 +250,16 @@ Widget _app(
           .copyWith(textScaler: TextScaler.linear(scale)),
       child: child!,
     ),
-    home: Home(onPackageSelected: (_) {}, onSearch: () {}),
+    home: search
+        ? PackageSearch(onPackageSelected: (_) {})
+        : Home(onPackageSelected: (_) {}, onSearch: () {}),
   ),
 );
 
 class _Packages implements PackageRepository {
   final requests = <(PackageCategory?, String)>[];
   bool empty = false;
+  bool hasMore = false;
   int refreshRequests = 0;
   Completer<PackageListResult>? pending;
 
@@ -214,6 +276,9 @@ class _Packages implements PackageRepository {
     return pending?.future ??
         Future.value(
           PackageListPage(
+            continuation: hasMore
+                ? Uri.parse('https://pub.dev/api/search?page=2')
+                : null,
             packages: [
               if (!empty)
                 for (var index = 0; index < 30; index++)

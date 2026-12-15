@@ -82,9 +82,7 @@ class PackageListBody extends StatelessWidget {
     }
 
     final Widget? footer;
-    if (state.isLoading) {
-      footer = null;
-    } else if (state.hasMore) {
+    if (state.hasMore) {
       footer = Padding(
         padding: const EdgeInsets.all(AppStyles.feedbackInset),
         child: Column(
@@ -94,12 +92,18 @@ class PackageListBody extends StatelessWidget {
                 context.loc.loadMoreFailed,
                 style: context.textTheme.bodySmall,
               ),
-            TextButton(
-              onPressed: onLoadMore,
-              child: Text(
-                error == null ? context.loc.loadMore : context.loc.retry,
+            if (state.isLoading)
+              const SizedBox(
+                height: kMinInteractiveDimension,
+                child: Center(child: M3ELoadingIndicator()),
+              )
+            else
+              TextButton(
+                onPressed: onLoadMore,
+                child: Text(
+                  error == null ? context.loc.loadMore : context.loc.retry,
+                ),
               ),
-            ),
           ],
         ),
       );
@@ -107,11 +111,31 @@ class PackageListBody extends StatelessWidget {
       footer = packages.isEmpty ? null : ListEnd(query: state.query);
     }
 
+    final headerCount = state.isFallback ? 1 : 0;
     final list = ListView.builder(
       controller: scrollController,
       physics: physics,
-      itemCount: packages.length + (footer == null ? 0 : 1),
-      itemBuilder: (context, index) {
+      itemCount: headerCount + packages.length + (footer == null ? 0 : 1),
+      itemBuilder: (context, position) {
+        if (position < headerCount) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppStyles.itemGap),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  context.loc.limitedSearch,
+                  style: context.textTheme.bodySmall,
+                ),
+                TextButton(
+                  onPressed: onRefresh,
+                  child: Text(context.loc.retry),
+                ),
+              ],
+            ),
+          );
+        }
+        final index = position - headerCount;
         if (index == packages.length) return footer;
         final package = packages[index];
         final description = package.description;
@@ -120,7 +144,9 @@ class PackageListBody extends StatelessWidget {
           child: ListCard(
             name: package.name,
             description: description == null || description.isEmpty
-                ? context.loc.noDescription
+                ? (package.latestVersion == null
+                      ? ''
+                      : context.loc.noDescription)
                 : description,
             version: package.latestVersion,
             publishedAt: package.publishedAt,
@@ -135,7 +161,7 @@ class PackageListBody extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         list,
-        if (state.isLoading && !isPullRefreshing)
+        if (state.isLoading && !state.hasMore && !isPullRefreshing)
           const IgnorePointer(child: Loading()),
       ],
     );

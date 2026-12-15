@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/core/logging/app_logger.dart';
 import 'package:trelza_peekpub/features/home/domain/package_info.dart';
+import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
 import 'package:trelza_peekpub/features/projects/data/project_icon_picker.dart';
 import 'package:trelza_peekpub/features/projects/data/projects_repository.dart';
 import 'package:trelza_peekpub/features/projects/domain/project.dart';
@@ -117,13 +118,22 @@ class ProjectEditorState extends State<ProjectEditor> {
     }
     setState(() {
       final latest = package.latestVersion;
-      if (latest.isNotEmpty) {
+      if (latest != null && latest.isNotEmpty) {
         _latestVersions[package.name] = latest;
       }
       member.dependencies.add(
         ProjectDependency(name: package.name, manual: true),
       );
     });
+    if (package.latestVersion == null) {
+      final details = await context
+          .read<PackageDetailsRepository?>()
+          ?.fetchPackageInfo(package.name);
+      final version = details?.version;
+      if (mounted && version != null && version.isNotEmpty) {
+        setState(() => _latestVersions[package.name] = version);
+      }
+    }
   }
 
   Future<void> _chooseIcon() async {

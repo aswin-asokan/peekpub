@@ -4,7 +4,8 @@ class PackageDetails {
   PackageDetails({
     required this.pubDevLink,
     required this.documentationLink,
-    this.githubLink,
+    this.repositoryLink,
+    this.homepageLink,
     this.version,
     this.stableRelease,
     this.description,
@@ -17,7 +18,8 @@ class PackageDetails {
 
   final String pubDevLink;
   final String documentationLink;
-  final String? githubLink;
+  final String? repositoryLink;
+  final String? homepageLink;
   final String? version;
   final StableReleaseSnapshot? stableRelease;
   final String? description;

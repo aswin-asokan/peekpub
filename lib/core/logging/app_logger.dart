@@ -16,7 +16,7 @@ enum LogEvent {
   search('Search'),
   browseNextPage('Browse next page'),
   searchNextPage('Search next page'),
-  searchMetadata('Search metadata'),
+  searchFallback('Local package search'),
   packageDetails('Package details'),
   themeSave('Save theme'),
   externalLink('Open external link'),
@@ -65,6 +65,8 @@ enum LogRoute {
 enum PubDevEndpoint {
   packages('/api/packages'),
   search('/api/search'),
+  packageNames('/api/package-name-completion-data'),
+  score('/api/packages/{package}/score'),
   package('/api/packages/{package}');
 
   const PubDevEndpoint(this.path);

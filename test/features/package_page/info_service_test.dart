@@ -16,6 +16,7 @@ void main() {
             'published': '2025-01-01',
             'pubspec': {
               'repository': 'https://example.com/source',
+              'homepage': ' https://example.com/ ',
               'environment': {'sdk': '^3.14.2', 'flutter': '>=3.50.2'},
               'flutter': {
                 'plugin': {
@@ -36,7 +37,8 @@ void main() {
       details.documentationLink,
       'https://pub.dev/documentation/a%2Fb/latest/',
     );
-    expect(details.githubLink, 'https://example.com/source');
+    expect(details.repositoryLink, 'https://example.com/source');
+    expect(details.homepageLink, 'https://example.com/');
     expect(details.stableRelease, isNull);
     expect(details.publishedAt, DateTime.utc(2025));
     expect(details.isDiscontinued, isTrue);

@@ -19,7 +19,7 @@ class ListCard extends StatelessWidget {
   });
   final String name;
   final String description;
-  final String version;
+  final String? version;
   final VoidCallback onPress;
   final DateTime? publishedAt;
   final bool isDiscontinued;
@@ -46,21 +46,23 @@ class ListCard extends StatelessWidget {
         spacing: AppStyles.itemGap,
         children: [
           Text(name, style: context.textTheme.titleMedium),
-          Text(description, style: context.textTheme.bodySmall),
-          Wrap(
-            spacing: AppStyles.itemGap,
-            runSpacing: AppStyles.tightGap,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              MetadataBadge('v$version'),
-              if (status != null) PackageMaintenanceBadge(status: status),
-              if (publishedAt != null && !publishedAt.isAfter(now))
-                Text(
-                  context.loc.updatedOnDate(publishedAt.toUtc()),
-                  style: context.textTheme.bodySmall,
-                ),
-            ],
-          ),
+          if (description.isNotEmpty)
+            Text(description, style: context.textTheme.bodySmall),
+          if (version != null || status != null || publishedAt != null)
+            Wrap(
+              spacing: AppStyles.itemGap,
+              runSpacing: AppStyles.tightGap,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (version != null) MetadataBadge('v$version'),
+                if (status != null) PackageMaintenanceBadge(status: status),
+                if (publishedAt != null && !publishedAt.isAfter(now))
+                  Text(
+                    context.loc.updatedOnDate(publishedAt.toUtc()),
+                    style: context.textTheme.bodySmall,
+                  ),
+              ],
+            ),
         ],
       ),
     );

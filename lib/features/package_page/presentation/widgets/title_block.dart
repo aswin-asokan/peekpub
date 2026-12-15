@@ -17,7 +17,8 @@ class TitleBlock extends StatelessWidget {
     required this.version,
     required this.pubdevLink,
     required this.documentationLink,
-    required this.githubLink,
+    this.repositoryLink,
+    this.homepageLink,
     this.maintenance,
     this.launchLink = launchUrl,
   });
@@ -26,33 +27,44 @@ class TitleBlock extends StatelessWidget {
   final String version;
   final String pubdevLink;
   final String documentationLink;
-  final String? githubLink;
+  final String? repositoryLink;
+  final String? homepageLink;
   final PackageMaintenance? maintenance;
   final Future<bool> Function(Uri) launchLink;
 
-  Future<void> _openLink(
-    BuildContext context,
-    String? link, {
-    required String unavailableMessage,
-  }) async {
+  static Uri? _webLink(String? link) {
+    if (link == null) return null;
+    final uri = Uri.tryParse(link.trim());
+    if (uri == null ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        (uri.scheme != 'https' && uri.scheme != 'http')) {
+      return null;
+    }
+    return uri;
+  }
+
+  static String? _provider(Uri? uri) => switch (uri?.host) {
+    'github.com' || 'www.github.com' => 'GitHub',
+    'gitlab.com' || 'www.gitlab.com' => 'GitLab',
+    'bitbucket.org' || 'www.bitbucket.org' => 'Bitbucket',
+    _ => null,
+  };
+
+  static Uri _destination(Uri uri) =>
+      uri.replace(path: uri.path.replaceFirst(RegExp(r'/+$'), ''));
+
+  Future<void> _openLink(BuildContext context, Uri url) async {
     final logger = context.read<AppLogger?>();
     logger?.record(LogEvent.externalLink, LogOutcome.started);
-    final url = link == null ? null : Uri.tryParse(link);
-    var message = unavailableMessage;
-    if (url != null &&
-        (url.scheme == 'https' || url.scheme == 'http') &&
-        url.host.isNotEmpty) {
-      message = context.loc.linkOpenFailed;
-      try {
-        if (await launchLink(url)) {
-          logger?.record(LogEvent.externalLink, LogOutcome.succeeded);
-          return;
-        }
-      } catch (_) {
-        // Show the same message when the launcher throws or returns false.
+    try {
+      if (await launchLink(url)) {
+        logger?.record(LogEvent.externalLink, LogOutcome.succeeded);
+        return;
       }
+    } catch (_) {
+      // Show the same message when the launcher throws or returns false.
     }
-
     logger?.record(
       LogEvent.externalLink,
       LogOutcome.failed,
@@ -60,12 +72,40 @@ class TitleBlock extends StatelessWidget {
     );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+        .showSnackBar(SnackBar(content: Text(context.loc.linkOpenFailed)));
   }
 
   @override
   Widget build(BuildContext context) {
     final maintenance = this.maintenance;
+    final repository = _webLink(repositoryLink);
+    final homepage = _webLink(homepageLink);
+    final source = repository ?? homepage;
+    final sourceLabel =
+        _provider(source) ??
+        (repository == null && homepage != null
+            ? context.loc.packageHomepage
+            : context.loc.packageRepository);
+    final separateHomepage =
+        repository != null &&
+        homepage != null &&
+        _destination(repository) != _destination(homepage);
+
+    Widget button(String label, Uri? url, {bool primary = false}) => LinkButton(
+      title: label,
+      primary: primary,
+      onPress: url == null ? null : () => _openLink(context, url),
+    );
+
+    Widget row(Widget first, Widget second) => Row(
+      spacing: AppStyles.itemGap,
+      children: [
+        Expanded(child: first),
+        Expanded(child: second),
+      ],
+    );
+    final sourceButton = button(sourceLabel, source);
+
     return CustomContainer(
       children: [
         Text(title, style: context.textTheme.titleLarge),
@@ -80,43 +120,29 @@ class TitleBlock extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppStyles.itemGap),
-        Row(
-          children: [
-            Expanded(
-              child: LinkButton(
-                onPress: () => _openLink(
-                  context,
-                  pubdevLink,
-                  unavailableMessage: context.loc.notavailable,
-                ),
-                primary: true,
-                title: 'Pub.dev',
-              ),
-            ),
-            const SizedBox(width: AppStyles.itemGap),
-            Expanded(
-              child: LinkButton(
-                onPress: () => _openLink(
-                  context,
-                  documentationLink,
-                  unavailableMessage: context.loc.notavailable,
-                ),
-                title: 'Docs',
-              ),
-            ),
-          ],
+        row(
+          button('Pub.dev', _webLink(pubdevLink), primary: true),
+          button('Docs', _webLink(documentationLink)),
         ),
-        SizedBox(
-          width: double.infinity,
-          child: LinkButton(
-            onPress: () => _openLink(
-              context,
-              githubLink,
-              unavailableMessage: context.loc.noGit,
-            ),
-            title: 'GitHub',
-          ),
-        ),
+        if (separateHomepage)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final homepageButton = button(
+                context.loc.packageHomepage,
+                homepage,
+              );
+              if (constraints.maxWidth <
+                  MediaQuery.textScalerOf(context).scale(260)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [sourceButton, homepageButton],
+                );
+              }
+              return row(sourceButton, homepageButton);
+            },
+          )
+        else
+          SizedBox(width: double.infinity, child: sourceButton),
       ],
     );
   }

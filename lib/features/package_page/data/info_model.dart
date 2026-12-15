@@ -20,7 +20,8 @@ PackageDetails parsePackageDetails(
       'latest',
       '',
     ]),
-    githubLink: pubspec?['repository'] as String?,
+    repositoryLink: _link(pubspec?['repository']),
+    homepageLink: _link(pubspec?['homepage']),
     version: latest['version'] as String?,
     stableRelease: _stableReleaseSnapshot(json, checkedAt),
     description: pubspec?['description'] as String?,
@@ -34,6 +35,8 @@ PackageDetails parsePackageDetails(
     platforms: platforms?.keys ?? const [],
   );
 }
+
+String? _link(Object? value) => value is String ? value.trim() : null;
 
 StableReleaseSnapshot? _stableReleaseSnapshot(
   Map<String, dynamic> json,

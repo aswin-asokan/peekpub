@@ -136,7 +136,11 @@ class PackageListBloc extends Bloc<PackageListEvent, PackageListState> {
     _refreshing = false;
 
     switch (result) {
-      case PackageListPage(:final packages, :final continuation):
+      case PackageListPage(
+        :final packages,
+        :final continuation,
+        :final isFallback,
+      ):
         final previous = page.continuation;
         if (previous != null) _loadedContinuations.add(previous);
         final names = page.packages.map((package) => package.name).toSet();
@@ -144,6 +148,7 @@ class PackageListBloc extends Bloc<PackageListEvent, PackageListState> {
           PackageListState._(
             query: page.query,
             category: page.category,
+            isFallback: isFallback,
             packages: List.unmodifiable([
               ...page.packages,
               ...packages.where((package) => names.add(package.name)),

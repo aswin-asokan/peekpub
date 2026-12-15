@@ -1,17 +1,21 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:trelza_peekpub/features/favorites/domain/saved_package.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorite_button.dart';
 import 'package:trelza_peekpub/features/favorites/presentation/favorites_cubit.dart';
 import 'package:trelza_peekpub/features/package_page/domain/package_details_repository.dart';
+import 'package:trelza_peekpub/features/package_page/domain/package_score.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/cubit/package_details_cubit.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/cubit/package_details_state.dart';
 import 'package:trelza_peekpub/features/package_page/presentation/widgets/package_details_content.dart';
 import 'package:trelza_peekpub/features/projects/presentation/add_to_projects_button.dart';
 import 'package:trelza_peekpub/shared/extensions/app_theme_extensions.dart';
+import 'package:trelza_peekpub/shared/extensions/feedback_extension.dart';
 import 'package:trelza_peekpub/shared/package_release.dart';
 import 'package:trelza_peekpub/shared/ui/app_layout.dart';
+import 'package:trelza_peekpub/shared/widgets/app_pull_to_refresh.dart';
 import 'package:trelza_peekpub/shared/widgets/detail_app_bar.dart';
 import 'package:trelza_peekpub/shared/widgets/error_card.dart';
 import 'package:trelza_peekpub/shared/widgets/loading.dart';
@@ -34,11 +38,26 @@ class PackagePage extends StatelessWidget {
       create: (context) => PackageDetailsCubit(
         context.read<PackageDetailsRepository>(),
         packageName,
+        fetchScore: context.read<FetchPackageScore?>(),
       ),
       child: Scaffold(
         appBar: DetailAppBar(
           title: Text(context.loc.packagePageTitle),
           actions: [
+            Builder(
+              builder: (context) {
+                final cubit = context.watch<PackageDetailsCubit>();
+                final state = cubit.state;
+                if (state is! PackageDetailsLoaded) {
+                  return const SizedBox.shrink();
+                }
+                return IconButton(
+                  tooltip: context.loc.refreshPackage,
+                  onPressed: state.refreshing ? null : cubit.refresh,
+                  icon: const Icon(Symbols.refresh_rounded),
+                );
+              },
+            ),
             Builder(
               builder: (context) {
                 final state = context.watch<PackageDetailsCubit>().state;
@@ -86,7 +105,12 @@ class PackagePage extends StatelessWidget {
             ),
           ],
         ),
-        body: BlocBuilder<PackageDetailsCubit, PackageDetailsState>(
+        body: BlocConsumer<PackageDetailsCubit, PackageDetailsState>(
+          listener: (context, state) {
+            if (state is PackageDetailsLoaded && state.refreshFailed) {
+              context.showMessage(context.loc.packageRefreshFailed);
+            }
+          },
           builder: (context, state) => AppLayout(
             child: switch (state) {
               PackageDetailsLoading() => const Loading(),
@@ -99,16 +123,21 @@ class PackagePage extends StatelessWidget {
                   ),
                 ),
               ),
-              PackageDetailsLoaded(:final details) => PackageDetailsContent(
-                packageName: packageName,
-                packageVersion:
-                    details.version ??
-                    packageVersion ??
-                    context.loc.notavailable,
-                packageDescription:
-                    packageDescription ?? details.description ?? '',
-                details: details,
-              ),
+              PackageDetailsLoaded(:final details, :final score) =>
+                AppPullToRefresh(
+                  onRefresh: context.read<PackageDetailsCubit>().refresh,
+                  child: PackageDetailsContent(
+                    packageName: packageName,
+                    packageVersion:
+                        details.version ??
+                        packageVersion ??
+                        context.loc.notavailable,
+                    packageDescription:
+                        details.description ?? packageDescription ?? '',
+                    details: details,
+                    score: score,
+                  ),
+                ),
             },
           ),
         ),
